@@ -104,3 +104,10 @@ def test_excel_count_sheet():
     last = max(r for r, c in count.cells)
     assert count.value(last, 1) == u"TOTAL"
     assert count.value(last, 5) == len(cams)
+
+
+def test_hull_and_inside():
+    outline = m.hull([(0, 0), (10, 0), (10, 10), (0, 10), (5, 5), (0, 0)])
+    assert len(outline) == 4
+    assert m.inside(outline, 5, 5) and not m.inside(outline, 11, 5)
+    assert m.inside(outline, 10.3, 5, 0.5)

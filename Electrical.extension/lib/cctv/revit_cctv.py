@@ -18,8 +18,7 @@ from Autodesk.Revit.DB import (
     Options, Transaction,
 )
 
-from cctv.model import Camera, Idf, tower_at, type_code
-from mirrortower.geometry import hull
+from cctv.model import Camera, Idf, hull, tower_at, type_code
 
 VIEW_NAME = "CCTV Riser Diagram"
 IDF_CATEGORIES = ("OST_ElectricalEquipment", "OST_DataDevices", "OST_CommunicationDevices",

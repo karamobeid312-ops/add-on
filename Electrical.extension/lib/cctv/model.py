@@ -200,10 +200,45 @@ def checks(cameras, idfs):
     return out
 
 
+def hull(points):
+    """Convex hull, anticlockwise (monotone chain)."""
+    pts = sorted(set(points))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def inside(outline, x, y, pad=0.0):
+    """(x, y) in the anticlockwise convex outline, or within `pad` of it."""
+    if len(outline) < 3:
+        return False
+    n = len(outline)
+    for i in range(n):
+        a, b = outline[i], outline[(i + 1) % n]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(ex, ey)
+        if length < 1e-12:
+            continue
+        if (ex * (y - a[1]) - ey * (x - a[0])) / length < -pad:
+            return False
+    return True
+
+
 def tower_at(x, y, boxes, towers):
     """The tower label of the first named scope box holding (x, y); boxes
     [(name, outline in plan)], towers {box name: label}."""
-    from mirrortower.geometry import inside
     for name, outline in boxes:
         label = towers.get(name)
         if label is None:               # not set in Setup yet: from its name
