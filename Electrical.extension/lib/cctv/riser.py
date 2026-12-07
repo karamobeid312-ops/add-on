@@ -11,7 +11,7 @@
 - every IDF is wired to the 42U Security Rack in the Server Room, its
   line entering the rack from above (or below). The furthest IDF takes the
   lane nearest the rack's middle, so the lines never cross;
-- the KEZAD integration line and note, and a legend of the codes.
+- the line out of the rack to KEZAD One. No note and no legend (user).
 
 Rows of one floor are shared out between the columns of one side, so a
 line from an outer column to the rack never runs along a line of an
@@ -381,26 +381,12 @@ def riser_layout(floors, cameras, idfs, rack_floor, per_camera=False, texts=None
         d.text((tx0 + tx1) / 2, rack_mid, texts.telephone, TEXT_BOX, align=CENTER,
                valign=MIDDLE)
 
-    # ---- KEZAD link, note, legend
+    # ---- KEZAD link (no note, no legend: user)
     bottom = -12.0
     if texts.link:
         lx = (rack_x0 + rack_x1) / 2
         d.line(lx, rack_y0, lx, bottom, WIRING)
         d.line(lx, bottom, lx + 40.0, bottom, WIRING)
         d.text(lx + 1.0, bottom + 0.8, texts.link, TEXT_NOTE)
-    y = bottom - 10.0
-    if texts.note:
-        d.text(0.0, y, texts.note, TEXT_NOTE, valign=TOP)
-        y -= 6.0 * (texts.note.count(u"\n") + 1) + 4.0
-    d.text(0.0, y, u"LEGEND", TEXT_FLOOR, valign=TOP)
-    y -= 10.0
-    names = {}
-    for c in cameras:
-        names.setdefault(c.code, c.type_name)
-    for code in all_codes:
-        _symbol(d, R, y, code)
-        d.text(2 * R + 4.0, y, u"%s - %s" % (code, (names.get(code) or u"").replace(u"_", u" ").upper()),
-               TEXT_NOTE, valign=MIDDLE)
-        y -= ROW
     out.top = top
     return out

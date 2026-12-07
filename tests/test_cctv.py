@@ -111,3 +111,10 @@ def test_hull_and_inside():
     assert len(outline) == 4
     assert m.inside(outline, 5, 5) and not m.inside(outline, 11, 5)
     assert m.inside(outline, 10.3, 5, 0.5)
+
+
+def test_riser_has_no_legend_or_note():
+    floors, cams, idfs = _sample()
+    texts = u" ".join(t.text for t in riser_layout(floors, cams, idfs, u"GROUND FLOOR LVL")
+                      .drawing.texts)
+    assert u"LEGEND" not in texts and u"MILESTONE" not in texts

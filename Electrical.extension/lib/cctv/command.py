@@ -8,7 +8,7 @@ from cctv.riser import Texts
 from cctv.window_ui import CctvWindow
 
 SECTION = "CCTVStudio"
-TEXT_FIELDS = ("security", "server", "telephone", "note", "link", "server_room",
+TEXT_FIELDS = ("security", "server", "telephone", "link", "server_room",
                "telephone_room")
 
 

@@ -19,7 +19,7 @@ NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "
          "SelectCheckButton", "WriteButton", "WriteInfo", "CheckGrid", "CheckTabText",
          "RiserInfo", "RackCombo", "SymbolCombo", "DrawButton", "IdfGrid", "SetupPanel",
          "SetupDone", "KeywordText", "PrefixText", "CodesText", "TowerGrid", "SecurityText",
-         "OtherRacksCheck", "ServerText", "TelephoneText", "NoteText", "LinkText")
+         "OtherRacksCheck", "ServerText", "TelephoneText", "LinkText")
 ALL_FLOORS = u"All floors"
 ALL_TOWERS = u"All towers"
 NO_TOWER = u"(no tower)"
@@ -368,7 +368,6 @@ class CctvWindow(object):
             self.SecurityText.Text = t.security
             self.ServerText.Text = t.server
             self.TelephoneText.Text = t.telephone
-            self.NoteText.Text = t.note
             self.LinkText.Text = t.link
             self.OtherRacksCheck.IsChecked = bool(t.other_racks)
             boxes = [name for name, _ in (self.model.boxes if self.model else [])]
@@ -385,7 +384,7 @@ class CctvWindow(object):
         st["prefix"] = (self.PrefixText.Text or u"").strip() or u"IDF"
         st["codes"] = m.parse_codes(self.CodesText.Text)
         texts = Texts(self.SecurityText.Text or u"", self.ServerText.Text or u"",
-                      self.TelephoneText.Text or u"", self.NoteText.Text or u"",
+                      self.TelephoneText.Text or u"", u"",
                       self.LinkText.Text or u"", other_racks=bool(self.OtherRacksCheck.IsChecked))
         for name in ("security", "server", "telephone", "note", "link"):
             setattr(texts, name, (getattr(texts, name) or u"").replace(u"\r\n", u"\n"))

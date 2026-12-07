@@ -226,8 +226,6 @@
                 <TextBox x:Name="ServerText" AcceptsReturn="True" Height="50"/>
                 <TextBlock Text="Main telephone room rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
                 <TextBox x:Name="TelephoneText" AcceptsReturn="True" Height="50"/>
-                <TextBlock Text="Note" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-                <TextBox x:Name="NoteText" AcceptsReturn="True" Height="40" TextWrapping="Wrap"/>
                 <TextBlock Text="Line out of the security rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
                 <TextBox x:Name="LinkText" AcceptsReturn="True" Height="40"/>
               </StackPanel>
