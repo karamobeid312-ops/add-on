@@ -1,0 +1,240 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CCTV Studio" Width="1100" Height="700" MinWidth="860" MinHeight="480"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <!-- No event attributes and no x:Class: window_ui.py wires the events and
+       puts the shared theme in place of the THEME marker. -->
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="StatusChip">
+      <Border x:Name="chip" Style="{StaticResource Chip}">
+        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding state}" Value="ok">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="warn">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="bad">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="WriteBox">
+      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"
+                IsEnabled="{Binding can}"/>
+    </DataTemplate>
+    <Style x:Key="StepNumber" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="StepNumberText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,6,0,2"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="CCTV" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}" TextAlignment="Right" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="CCTV Studio" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Count the cameras by type, floor and IDF, check their IDF, draw the CCTV riser" Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource NoneBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..." Margin="8,0,0,0" Style="{StaticResource SmallButton}" ToolTip="Type codes, towers, rack texts, which elements are cameras and IDFs"/>
+        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Read again" Style="{StaticResource SmallButton}" ToolTip="Read the cameras and IDFs from the model again"/>
+        <TextBlock DockPanel.Dock="Left" Text="Floor" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+        <ComboBox x:Name="FloorCombo" DockPanel.Dock="Left" Width="220"/>
+        <TextBlock DockPanel.Dock="Left" Text="Tower" Style="{StaticResource BarLabel}"/>
+        <ComboBox x:Name="TowerCombo" DockPanel.Dock="Left" Width="120"/>
+        <TextBlock/>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <TabControl x:Name="Steps" Padding="10">
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock Text="Count" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="CountInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="SelectCountButton" DockPanel.Dock="Left" Content="Select in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0" ToolTip="Select the cameras of the rows picked above"/>
+              <Button x:Name="ExcelButton" DockPanel.Dock="Right" Content="Export to Excel..." Style="{StaticResource PrimaryButton}"/>
+              <TextBlock x:Name="TotalsText" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0"/>
+            </DockPanel>
+            <DataGrid x:Name="CountGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Floor" Binding="{Binding floor}" Width="2*"/>
+                <DataGridTextColumn Header="Tower" Binding="{Binding tower}" Width="60"/>
+                <DataGridTextColumn Header="IDF" Binding="{Binding idf}" Width="2*"/>
+                <DataGridTextColumn Header="Cameras by type" Binding="{Binding types}" Width="3*"/>
+                <DataGridTextColumn Header="Total" Binding="{Binding total}" Width="60"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="CheckTabText" Text="IDF check" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="CheckInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="CheckAllButton" DockPanel.Dock="Left" Content="Tick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+              <Button x:Name="CheckNoneButton" DockPanel.Dock="Left" Content="Untick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+              <Button x:Name="SelectCheckButton" DockPanel.Dock="Left" Content="Select in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0"/>
+              <Button x:Name="WriteButton" DockPanel.Dock="Right" Content="Write ticked to Mark" Style="{StaticResource PrimaryButton}" ToolTip="Write the IDF in the 'Write to Mark' column into each ticked camera's Mark (one undo)"/>
+              <TextBlock x:Name="WriteInfo" Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+            </DockPanel>
+            <DataGrid x:Name="CheckGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Do" Width="46" CellTemplate="{StaticResource WriteBox}"/>
+                <DataGridTextColumn Header="Floor" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Camera" Binding="{Binding camera}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Circuit panel" Binding="{Binding panel}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Mark" Binding="{Binding mark}" Width="*" IsReadOnly="True"/>
+                <DataGridTemplateColumn Header="Problem" Width="3*" IsReadOnly="True" CellTemplate="{StaticResource StatusChip}"/>
+                <DataGridTextColumn Header="Write to Mark" Binding="{Binding suggestion, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock Text="Riser" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="RiserInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <TextBlock DockPanel.Dock="Left" Text="Server room on" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+              <ComboBox x:Name="RackCombo" DockPanel.Dock="Left" Width="200" Margin="0,0,14,0"/>
+              <TextBlock DockPanel.Dock="Left" Text="Symbols" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+              <ComboBox x:Name="SymbolCombo" DockPanel.Dock="Left" Width="230" Margin="0,0,14,0"/>
+              <Button x:Name="DrawButton" DockPanel.Dock="Right" Content="Draw riser" Style="{StaticResource PrimaryButton}" ToolTip="Draw or update the drafting view 'CCTV Riser Diagram'"/>
+              <TextBlock/>
+            </DockPanel>
+            <DataGrid x:Name="IdfGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Single">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="IDF" Binding="{Binding idf}" Width="2*"/>
+                <DataGridTextColumn Header="Tower" Binding="{Binding tower}" Width="60"/>
+                <DataGridTextColumn Header="IDF floor" Binding="{Binding floor}" Width="2*"/>
+                <DataGridTextColumn Header="Camera floors" Binding="{Binding floors}" Width="3*"/>
+                <DataGridTextColumn Header="Cameras by type" Binding="{Binding types}" Width="2*"/>
+                <DataGridTemplateColumn Header="Status" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+      </TabControl>
+
+      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
+        <Border Style="{StaticResource Card}" Margin="30,14" MaxWidth="1040">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done" Style="{StaticResource PrimaryButton}"/>
+              <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <DockPanel Grid.Column="0">
+                <StackPanel DockPanel.Dock="Top">
+                  <TextBlock Text="Cameras: Security Devices whose family or type name has (comma between)" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                  <TextBox x:Name="KeywordText"/>
+                  <TextBlock Text="IDFs: Panel Name or Mark starts with" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                  <TextBox x:Name="PrefixText" Width="100" HorizontalAlignment="Left"/>
+                  <TextBlock Text="Camera type codes: a word in the type name = the code in its symbol, one per line" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBox x:Name="CodesText" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MinHeight="120"/>
+              </DockPanel>
+              <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="Towers: the label of each scope box (T1, T2...). Empty = not a tower." Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <DataGrid x:Name="TowerGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Scope box" Binding="{Binding box}" Width="2*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="Tower" Binding="{Binding tower, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+              <StackPanel Grid.Column="4">
+                <TextBlock Text="Security rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="SecurityText" AcceptsReturn="True" Height="50"/>
+                <CheckBox x:Name="OtherRacksCheck" Margin="0,8,0,0" Content="Draw the server rack and the main telephone room too"/>
+                <TextBlock Text="Server rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="ServerText" AcceptsReturn="True" Height="50"/>
+                <TextBlock Text="Main telephone room rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="TelephoneText" AcceptsReturn="True" Height="50"/>
+                <TextBlock Text="Note" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="NoteText" AcceptsReturn="True" Height="40" TextWrapping="Wrap"/>
+                <TextBlock Text="Line out of the security rack" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="LinkText" AcceptsReturn="True" Height="40"/>
+              </StackPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>
