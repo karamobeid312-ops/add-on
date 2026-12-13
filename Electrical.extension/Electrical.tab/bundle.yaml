@@ -1,6 +1,15 @@
 layout:
-  - SLD
+  - Power
+  - Mechanical
+  - Plumbing
+  - Fire Fighting
   - Fire Alarm
-  - Voltage Drop
+  - Security
+  - Lighting
   - Dimensions
   - Model Check
+  - Circuits
+  - Cable Tray
+  - Panel Schedules
+  - Schedules
+  - LOD
