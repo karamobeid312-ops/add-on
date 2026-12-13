@@ -153,38 +153,32 @@
                 <TextBlock x:Name="FillInfo" Style="{StaticResource Muted}" VerticalAlignment="Center"
                            TextWrapping="Wrap"/>
               </DockPanel>
+              <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">
+                <DockPanel>
+                  <TextBlock Text="WHAT TO FILL" Style="{StaticResource SectionTitle}"
+                             VerticalAlignment="Center" Margin="0,0,16,0"/>
+                  <WrapPanel VerticalAlignment="Center">
+                    <CheckBox x:Name="NameBox" Content="Load Name" FontWeight="SemiBold" Margin="0,3,18,3"
+                              ToolTip="Room &quot;number name&quot; of the fixtures, from the arch link"/>
+                    <CheckBox x:Name="LoadsBox" Content="Load types" FontWeight="SemiBold" Margin="0,3,18,3"
+                              ToolTip="Load1-6 Type / Nos / W per unit"/>
+                    <CheckBox x:Name="DfBox" Content="Demand factor" FontWeight="SemiBold" Margin="0,3,18,3"
+                              ToolTip="D.F of each load type, from Setup"/>
+                    <CheckBox x:Name="WiringBox" Content="Wiring" FontWeight="SemiBold" Margin="0,3,18,3"
+                              ToolTip="MCB, wire / earth size, wire rating, wire type, circuit type"/>
+                    <CheckBox x:Name="LayoutBox" Content="Spares + spaces" FontWeight="SemiBold" Margin="0,3,8,3"
+                              ToolTip="10 % spares, the rest of the board as spaces, board size 12 to 42 ways"/>
+                    <TextBlock Text="(" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="RcdBox" Content="RCD sections" Margin="2,3,10,3"
+                              ToolTip="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized"/>
+                    <CheckBox x:Name="BalanceBox" Content="Phase balancing" Margin="0,3,2,3"
+                              ToolTip="Three phase boards only"/>
+                    <TextBlock Text=")" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                  </WrapPanel>
+                </DockPanel>
+              </Border>
               <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="300"/>
-                  <ColumnDefinition Width="12"/>
-                  <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource Card}">
-                  <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                      <TextBlock Text="WHAT TO FILL" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                      <CheckBox x:Name="NameBox" Content="Load Name" FontWeight="SemiBold"/>
-                      <TextBlock Text="Room &quot;number name&quot; of the fixtures, from the arch link"
-                                 Style="{StaticResource BoxHint}"/>
-                      <CheckBox x:Name="LoadsBox" Content="Load types" FontWeight="SemiBold"/>
-                      <TextBlock Text="Load1-6 Type / Nos / W per unit" Style="{StaticResource BoxHint}"/>
-                      <CheckBox x:Name="DfBox" Content="Demand factor" FontWeight="SemiBold"/>
-                      <TextBlock Text="D.F of each load type, from Setup" Style="{StaticResource BoxHint}"/>
-                      <CheckBox x:Name="WiringBox" Content="Wiring" FontWeight="SemiBold"/>
-                      <TextBlock Text="MCB, wire / earth size, wire rating, wire type, circuit type (lighting 16 A 2.5 mm², power 20 A 4 mm²)"
-                                 Style="{StaticResource BoxHint}"/>
-                      <CheckBox x:Name="LayoutBox" Content="Spares + spaces" FontWeight="SemiBold"/>
-                      <TextBlock Text="10 % spares, the rest of the board as spaces, board size 12 to 42 ways"
-                                 Style="{StaticResource BoxHint}"/>
-                      <CheckBox x:Name="RcdBox" Content="RCD sections" FontWeight="SemiBold" Margin="22,0,0,0"/>
-                      <TextBlock Text="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized"
-                                 Style="{StaticResource BoxHint}" Margin="44,0,0,8"/>
-                      <CheckBox x:Name="BalanceBox" Content="Phase balancing" FontWeight="SemiBold" Margin="22,0,0,0"/>
-                      <TextBlock Text="Three phase boards only" Style="{StaticResource BoxHint}" Margin="44,0,0,8"/>
-                    </StackPanel>
-                  </ScrollViewer>
-                </Border>
-                <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Border Style="{StaticResource Card}">
                   <DockPanel>
                     <TextBlock x:Name="PreviewTitle" DockPanel.Dock="Top" Text="PREVIEW"
                                Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
