@@ -221,7 +221,7 @@
             </TabItem.Header>
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
-                         Text="The cable and breaker feeding each ticked panel, from its connected load (office XLPE/SWA/PVC table, as Power Studio's Auto Size). Written to Feeder_Size / Feeder_Type and Upstream_Protection_Rating_A / _Type. Lock a panel to keep what it has."/>
+                         Text="The cable and breaker feeding each ticked panel, from its connected load (office XLPE/SWA/PVC table, as Power Studio's Auto Size). Written to Feeder_Size / Feeder_Type and Upstream_Protection_Rating_A / _Type. Click a Cable or Breaker cell to pick another one by hand. Lock a panel to keep what it has."/>
               <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                 <Button x:Name="SizeButton" DockPanel.Dock="Right" Content="Write sizes"
                         Style="{StaticResource PrimaryButton}"
@@ -237,9 +237,11 @@
                   <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"/>
                   <DataGridTextColumn Header="Fed from" Binding="{Binding fed}" Width="2*" IsReadOnly="True"/>
                   <DataGridTextColumn Header="Conn. kW" Binding="{Binding kw}" Width="62" IsReadOnly="True"/>
-                  <DataGridTextColumn Header="Cable" Binding="{Binding cable}" Width="3*" IsReadOnly="True"/>
+                  <DataGridComboBoxColumn Header="Cable  CU/XLPE/SWA/PVC  (click to change)" Width="3*"
+                                          SelectedItemBinding="{Binding cable, UpdateSourceTrigger=PropertyChanged}"/>
                   <DataGridTextColumn Header="Earth" Binding="{Binding earth}" Width="44" IsReadOnly="True"/>
-                  <DataGridTextColumn Header="Breaker" Binding="{Binding breaker}" Width="2*" IsReadOnly="True"/>
+                  <DataGridComboBoxColumn Header="Breaker  (click to change)" Width="2*"
+                                          SelectedItemBinding="{Binding breaker, UpdateSourceTrigger=PropertyChanged}"/>
                   <DataGridTextColumn Header="Now" Binding="{Binding now}" Width="3*" IsReadOnly="True"/>
                   <DataGridTemplateColumn Header="Status" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
                 </DataGrid.Columns>

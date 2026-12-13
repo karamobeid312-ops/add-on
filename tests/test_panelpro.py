@@ -144,3 +144,29 @@ def test_no_room_only_reported_when_load_name_ticked():
     assert fill.status(c) == (u"Same", "ok")
     c = fill.apply(_circuit(labels=(None,)), {fill.NAME: True}, lt.defaults()[-1])
     assert fill.status(c)[1] == "warn" and c.new == "OLD"
+
+
+def test_pick_cable_and_breaker_by_hand():
+    r = feeder.FeederRow(1, "DB-1", 5.0)
+    assert r.cable_choice() in feeder.cable_options()
+    assert r.breaker_choice() in feeder.breaker_options()
+    r.choose(cable=u"(4X25)mm² +(1X16)mm²", breaker=feeder.breaker_option(63))
+    assert r.size == u"(4X25)mm² +(1X16)mm²" and r.breaker == "63AT/100AF"
+    assert r.manual and r.can and r.cable_text.startswith(u"(4X25)")
+
+
+def test_pick_by_hand_with_no_load_needs_both():
+    r = feeder.FeederRow(1, "DB-1", None)
+    r.choose(breaker=feeder.breaker_option(32))
+    assert not r.can
+    r.choose(cable=feeder.cable_options()[0])
+    assert r.can
+
+
+def test_locked_row_shows_what_it_has_and_main_board_not_editable():
+    r = feeder.FeederRow(1, "DB-1", 5.0, u"(4X25)mm²", u"CU/XLPE/SWA/PVC", u"63AT/100AF",
+                         u"MCCB", locked=True)
+    assert r.size == u"(4X25)mm²" and r.breaker == "63AT/100AF" and not r.can
+    m = feeder.FeederRow(1, "MDB-1", 300.0)
+    m.choose(cable=feeder.cable_options()[0])
+    assert not m.can and not m.editable

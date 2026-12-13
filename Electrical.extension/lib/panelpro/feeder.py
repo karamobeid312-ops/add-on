@@ -9,6 +9,7 @@ from the transformer and is left alone, like in Power Studio.
 from __future__ import division
 
 from sld import sizing
+from sld.cablespec import CableSpec
 from sld.model import is_main_name, trim_number
 
 OK, WARN, BAD, NONE = "ok", "warn", "bad", ""
@@ -22,6 +23,32 @@ def breaker_text(trip, frame):
 
 def _same(a, b):
     return u"".join((a or u"").upper().split()) == u"".join((b or u"").upper().split())
+
+
+# what can be picked by hand on the Sizing tab
+TRIPS = (16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 225, 250, 300, 350, 400, 500,
+         630, 800, 1000, 1250, 1600, 2000)
+CABLES = [(1, size) for size in (4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300)] + \
+    [(2, 150), (2, 185), (2, 240), (2, 300), (3, 240), (3, 300), (4, 240), (4, 300)]
+
+
+def cable_spec(runs, size):
+    return CableSpec(cores=4, size=size, runs=runs, material="CU", insulation="XLPE",
+                     armour="SWA", sheath="PVC", earth_size=sizing.earth_size(size))
+
+
+def cable_options():
+    """Feeder_Size texts to pick from: '(4X10)mm² +(1X10)mm²' ..."""
+    return [cable_spec(r, s).feeder_fields()[0] for r, s in CABLES]
+
+
+def breaker_option(trip):
+    frame, device = sizing.breaker_for(trip)
+    return u"%s %s" % (breaker_text(trip, frame), device)
+
+
+def breaker_options():
+    return [breaker_option(t) for t in TRIPS]
 
 
 class FeederRow(object):
@@ -39,6 +66,8 @@ class FeederRow(object):
         self.sizing = None
         self.size = self.type = self.earth = self.breaker = self.device = u""
         self.trip = self.frame = None
+        self.manual = False
+        self._cable = None
         if is_main_name(panel):
             self.status, self.state = u"Main board: fed from the transformer", NONE
             return
@@ -51,6 +80,7 @@ class FeederRow(object):
                     kw, sizing.MAX_KW), BAD)
             return
         self.sizing = s
+        self._cable = s.cable
         self.size, self.type = s.cable.feeder_fields()
         self.earth = trim_number(s.cable.earth_size, 1) if s.cable.earth_size else u""
         self.trip, self.frame, self.device = s.trip, s.frame, s.device
@@ -58,9 +88,52 @@ class FeederRow(object):
         if self.same:
             self.status, self.state = u"Same", OK
         elif locked:
+            # shows what the panel has; nothing is written
+            self.size, self.type = self.now_size, self.now_type
+            self.breaker, self.device = self.now_breaker, self.now_device
+            self.earth = u""
+            self.sizing = self._cable = self.trip = self.frame = None
             self.status, self.state = u"Locked: kept as it is", NONE
         else:
             self.status, self.state = u"Changes", WARN
+
+    def choose(self, cable=None, breaker=None):
+        """Set the cable (a cable_options() text) and / or the breaker (a
+        breaker_options() text) by hand. A row picked by hand is no longer
+        locked: it is written as picked. Main boards are not sized here."""
+        if not self.editable:
+            return
+        if cable in cable_options():
+            runs, size = CABLES[cable_options().index(cable)]
+            self._cable = cable_spec(runs, size)
+            self.size, self.type = self._cable.feeder_fields()
+            self.earth = trim_number(self._cable.earth_size, 1)
+        if breaker in breaker_options():
+            self.trip = TRIPS[breaker_options().index(breaker)]
+            self.frame, self.device = sizing.breaker_for(self.trip)
+            self.breaker = breaker_text(self.trip, self.frame)
+        self.locked = False
+        self.manual = True
+        if self._cable is None or self.trip is None:
+            self.sizing = None
+            self.status, self.state = u"Pick both cable and breaker", WARN
+            return
+        self.sizing = sizing.Sizing(self.kw, self._cable, self.trip, self.frame, self.device)
+        if self.same:
+            self.status, self.state = u"Same", OK
+        else:
+            self.status, self.state = u"Picked by hand", WARN
+
+    @property
+    def editable(self):
+        return not is_main_name(self.panel)
+
+    def cable_choice(self):
+        """This row's cable as it shows in the dropdown ('' when none)."""
+        return self.size
+
+    def breaker_choice(self):
+        return u"%s %s" % (self.breaker, self.device) if self.breaker else u""
 
     @property
     def same(self):

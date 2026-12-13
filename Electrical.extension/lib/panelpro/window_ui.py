@@ -324,24 +324,39 @@ class PanelProWindow(object):
     def _fill_sizes(self):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
         self._status(u"Sizing %d panel feeder%s..." % (len(boards), u"" if len(boards) == 1 else u"s"), "")
-        rows = []
-        for board in boards:
-            try:
-                rows.append(self.revit["feeder"](board, board.name in self.locks))
-            except Exception as error:
-                row = feeder.FeederRow(board.key, board.name, None)
-                row.status, row.state = u"Not read: %s" % error, feeder.BAD
-                rows.append(row)
-        self.rows = rows
+        self.rows = [self._feeder(board) for board in boards]
+        self._show_sizes()
+
+    def _feeder(self, board):
+        try:
+            return self.revit["feeder"](board, board.name in self.locks)
+        except Exception as error:
+            row = feeder.FeederRow(board.key, board.name, None)
+            row.status, row.state = u"Not read: %s" % error, feeder.BAD
+            return row
+
+    def _size_options(self):
+        if getattr(self, "_options_set", False):
+            return
+        self._options_set = True
+        for column in self.SizeGrid.Columns:
+            header = u"%s" % column.Header
+            if header.startswith(u"Cable"):
+                column.ItemsSource = ui.strings(feeder.cable_options())
+            elif header.startswith(u"Breaker"):
+                column.ItemsSource = ui.strings(feeder.breaker_options())
+
+    def _show_sizes(self):
+        self._size_options()
+        rows = self.rows
         data = [{"key": u"%d" % r.key, "panel": r.panel, "fed": r.fed_from, "kw": kw_text(r.kw),
-                 "cable": u"%s %s" % (r.size, r.type) if r.sizing is not None else u"",
-                 "earth": r.earth, "breaker": u"%s %s" % (r.breaker, r.device) if r.sizing else u"",
+                 "cable": r.cable_choice(), "earth": r.earth, "breaker": r.breaker_choice(),
                  "now": r.now_text(), "status": r.status, "state": r.state,
-                 "lock": r.locked, "can": r.sizing is not None and not r.same}
+                 "lock": r.locked, "can": r.editable}
                 for r in rows]
         table = _table(("key", "panel", "fed", "kw", "cable", "earth", "breaker", "now",
                         "status", "state"), data, ("lock", "can"))
-        table.ColumnChanged += self.on_lock
+        table.ColumnChanged += self.on_size_cell
         self.size_table = table
         self.SizeGrid.ItemsSource = table.DefaultView
         todo = sum(1 for r in rows if r.can)
@@ -350,17 +365,29 @@ class PanelProWindow(object):
         self._status(u"Sizing: %d feeder%s to change." % (todo, u"" if todo == 1 else u"s")
                      if rows else u"Tick the panels to size on the left.", "warn" if todo else "ok")
 
-    def on_lock(self, sender, args):
-        if args.Column.ColumnName != "lock":
+    def on_size_cell(self, sender, args):
+        name = args.Column.ColumnName
+        if name not in ("lock", "cable", "breaker"):
             return
-        name = u"%s" % args.Row["panel"]
-        if bool(args.ProposedValue):
-            self.locks.add(name)
+        key = int(u"%s" % args.Row["key"])
+        index = next((i for i, r in enumerate(self.rows) if r.key == key), None)
+        if index is None:
+            return
+        row = self.rows[index]
+        if name == "lock":
+            if bool(args.ProposedValue):
+                self.locks.add(row.panel)
+            else:
+                self.locks.discard(row.panel)
+            self.revit["save_locks"](self.locks)
+            self.rows[index] = self._feeder(self.by_key[key])
         else:
-            self.locks.discard(name)
-        self.revit["save_locks"](self.locks)
+            value = u"%s" % args.ProposedValue
+            row.choose(cable=value if name == "cable" else None,
+                       breaker=value if name == "breaker" else None)
+            self.locks.discard(row.panel)
         from System import Action
-        self.win.Dispatcher.BeginInvoke(Action(self._fill_sizes))
+        self.win.Dispatcher.BeginInvoke(Action(self._show_sizes))
 
     def on_size(self, sender, args):
         todo = [r for r in self.rows if r.can]
@@ -378,6 +405,11 @@ class PanelProWindow(object):
             self._alert(u"Nothing was written:\n%s" % error)
             return
         self._add_results(results)
+        # a cable or breaker picked by hand stays: its panel is locked
+        manual = set(r.panel for r in todo if r.manual)
+        if manual:
+            self.locks |= manual
+            self.revit["save_locks"](self.locks)
         self._fill_sizes()
 
     # ------------------------------------------------------------ results
