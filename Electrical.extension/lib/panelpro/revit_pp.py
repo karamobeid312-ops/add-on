@@ -24,32 +24,32 @@ class Board(object):
         self.elevation = elevation
 
 
-def _level(doc, element):
+def _level(doc, element, all_levels):
+    """(name, elevation) of the board's floor: the level at or below its real
+    height (schedule level + elevation from it, else its point), as CCTV
+    Studio does, so boards hosted on a link face or with an odd Level still
+    get their floor."""
+    from cctv import revit_cctv
+    if not all_levels:
+        return u"", None
     try:
-        level = doc.GetElement(element.LevelId)
-        if level is not None:
-            return level.Name, level.Elevation
+        level = revit_cctv.floor_of(revit_cctv._height(doc, element), all_levels)
+        return level.Name, level.ProjectElevation
     except Exception:
-        pass
-    try:
-        p = element.get_Parameter(BuiltInParameter.FAMILY_LEVEL_PARAM)
-        level = doc.GetElement(p.AsElementId()) if p is not None else None
-        if level is not None:
-            return level.Name, level.Elevation
-    except Exception:
-        pass
-    return u"", None
+        return u"", None
 
 
 def boards(doc):
     """[Board] of every board with power circuits, by name."""
+    from cctv import revit_cctv
     circuits = revit_desc.power_circuits(doc)
+    all_levels = revit_cctv.levels(doc)
     out = []
     for board_id, systems in circuits.items():
         element = doc.GetElement(ElementId(board_id))
         if element is None:
             continue
-        level, elevation = _level(doc, element)
+        level, elevation = _level(doc, element, all_levels)
         out.append(Board(element, systems, level, elevation))
     return sorted(out, key=lambda b: revit_desc_natural(b.name))
 
