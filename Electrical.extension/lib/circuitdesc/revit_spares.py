@@ -56,7 +56,7 @@ def board_systems(board):
     return out
 
 
-def plan(board, info):
+def plan(board, info, rcd=True, balance=True):
     """BoardPlan of a board from what is in its slots now. `info` maps a
     circuit id to (section, load in VA); circuits not in it go to the
     30 mA section."""
@@ -78,7 +78,7 @@ def plan(board, info):
     rcds = dict((s, revit_desc.text_of(board.LookupParameter(P_SECTION % s)))
                 for s in (SECTION_100MA, SECTION_30MA))
     return BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
-                     _max_slots(board), _per_way(board), rcds)
+                     _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=balance)
 
 
 # ---------------------------------------------------------------- schedule
@@ -222,4 +222,6 @@ def apply(board_plan, spare_amps):
         if view.GetCircuitByCell(row, col) is None:
             view.AddSpace(row, col)
     for section, text in board_plan.rcds.items():
+        if not getattr(board_plan, "write_rcd", True):
+            break
         _set_text(board, P_SECTION % section, text)

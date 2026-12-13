@@ -71,8 +71,16 @@ class BoardPlan(object):
     spare or a space now; `max_slots` its Max #1 Pole Breakers; `rcds`
     what its Section1/2_Protection say now."""
 
-    def __init__(self, ref, panel, items, spares, spaces, max_slots, per_way=3, rcds=None):
+    def __init__(self, ref, panel, items, spares, spaces, max_slots, per_way=3, rcds=None,
+                 rcd=True, balance=True):
         self.ref = ref
+        # rcd False: one section, Section1/2_Protection left as they are;
+        # balance False: circuits kept in their order on a three phase board too
+        self.write_rcd = rcd
+        self.balance = balance
+        if not rcd:
+            for item in items:
+                item.section = SECTION_30MA
         self.panel = panel
         self.items = sorted(items, key=lambda i: i.slot)
         self.per_way = per_way
@@ -96,7 +104,7 @@ class BoardPlan(object):
             if used:                    # a new section starts on a new way,
                 slot = self._next_way(max(slot, first + MIN_SECTION_SLOTS))
             first = slot                # at least 6 slots after the last one
-            if per_way == 3:
+            if per_way == 3 and balance:
                 spares = self._balanced(members, slot, used)
             else:
                 spares = self._in_order(members, slot, used)
@@ -194,7 +202,8 @@ class BoardPlan(object):
             return False                    # an empty board is left as it is
         return bool(self.moved or self.new_spares != self.old_spares or
                     self.spaces != self.old_spaces or self.slots != self.old_slots or
-                    any(self.old_rcds.get(s) != t for s, t in self.rcds.items()))
+                    (self.write_rcd and
+                     any(self.old_rcds.get(s) != t for s, t in self.rcds.items())))
 
     def text(self):
         """'36 ways, 100mA RCCB 40A 4P: 14 circuits + 2 spares, ...' for the preview."""
@@ -203,9 +212,10 @@ class BoardPlan(object):
         for section in sorted(self.rcds):
             spares = len(self.spare_slots[section])
             parts.append(u"%s: %d circuits + %d spare%s" % (
-                self.rcds[section], self.counts[section], spares, "" if spares == 1 else "s"))
+                self.rcds[section] if self.write_rcd else u"circuits",
+                self.counts[section], spares, "" if spares == 1 else "s"))
         parts.append(u"%d space%s" % (len(self.spaces), "" if len(self.spaces) == 1 else "s"))
-        if self.per_way == 3:
+        if self.per_way == 3 and self.balance:
             parts.append(u"R/Y/B %s kVA" % u"/".join(
                 u"%.1f" % (va / 1000.0) for va in self.phase_loads))
         if self.moved:

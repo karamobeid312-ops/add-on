@@ -1,4 +1,5 @@
 layout:
+  - Panel Schedules
   - Power
   - Mechanical
   - Plumbing
@@ -10,6 +11,5 @@ layout:
   - Model Check
   - Circuits
   - Cable Tray
-  - Panel Schedules
   - Schedules
   - LOD
