@@ -27,6 +27,10 @@ def run():
     def read(board, boxes, types, values):
         return revit_pp.read(board, boxes, types, values, models(values))
 
+    def save_values(values):
+        desc_settings.save(values)
+        settings.save_ring_w(values.get("ring_w"))
+
     callbacks = {
         "boards": boards,
         "picked": revit_pp.chosen_keys(doc, uidoc),
@@ -39,8 +43,8 @@ def run():
         "save_boxes": settings.save_boxes,
         "types": settings.load_types(),
         "save_types": settings.save_load_types,
-        "values": desc_settings.load(),
-        "save_values": desc_settings.save,
+        "values": dict(desc_settings.load(), ring_w=settings.ring_w()),
+        "save_values": save_values,
         "locks": settings.locks(doc),
         "save_locks": lambda names: settings.save_locks(doc, names),
     }

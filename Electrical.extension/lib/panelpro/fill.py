@@ -36,7 +36,35 @@ def boxes_from(text):
     return dict((b, b in on) for b in BOXES)
 
 
-def apply(circuit, boxes, load_type):
+# a power circuit whose load is above the Setup's limit is a ring (office)
+RING_WIRING = [(describe.MCB, u"32"), ("Circuit_Wire_Size_mm2", u"2X4"),
+               ("Earth_Wire_Size_mm2", u"2X4"), ("Circuit_Wire_Rating", u"41.7(8.1)"),
+               ("Circuit_Wire_Type", u"SINGLE CORE"), ("Circuit_Type", u"RING")]
+RING_ABOVE_W = 1600.0
+
+
+def ring_limit(value):
+    """The ring limit in W from Setup text; the default when not a number."""
+    try:
+        number = float((u"%s" % value).replace(u",", u".").strip())
+        return number if number > 0 else RING_ABOVE_W
+    except (TypeError, ValueError):
+        return RING_ABOVE_W
+
+
+def is_ring(circuit, ring_above=RING_ABOVE_W):
+    return circuit.kind == describe.POWER and \
+        (getattr(circuit, "watts", None) or 0.0) > ring_above + 1e-6
+
+
+def wiring_for(circuit, ring_above=RING_ABOVE_W):
+    """[(parameter, value)] of the office wiring of the circuit."""
+    if is_ring(circuit, ring_above):
+        return RING_WIRING
+    return [(n, v) for n, v in WIRING[circuit.kind] if n != DF]
+
+
+def apply(circuit, boxes, load_type, ring_above=RING_ABOVE_W):
     """Set what `circuit` (a circuitdesc.describe.Circuit) gets with these
     boxes: only the ticked parts change, the rest stays as it is in Revit.
     `load_type` is its loadtypes.LoadType (None when nothing is on it)."""
@@ -48,8 +76,8 @@ def apply(circuit, boxes, load_type):
         circuit.loads = list(circuit.old_loads)
     wiring = dict(circuit.old_wiring)
     if boxes.get(WIRES) and circuit.kind in WIRING and not circuit.feeder:
-        for name, value in WIRING[circuit.kind]:
-            if name != DF and name in wiring:
+        for name, value in wiring_for(circuit, ring_above):
+            if name in wiring:
                 wiring[name] = value
     if boxes.get(DFS) and load_type is not None and DF in wiring and not circuit.feeder \
             and circuit.kind:

@@ -286,6 +286,12 @@
                 <TextBlock Text="How a room is written in Load Name" Style="{StaticResource FieldLabel}"/>
                 <ComboBox x:Name="StyleCombo" Width="320" HorizontalAlignment="Left"/>
                 <CheckBox x:Name="UpperBox" Content="In CAPITALS, as the panel schedules" Margin="0,8,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                  <TextBlock Text="Power circuit is a RING above" Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
+                  <TextBox x:Name="RingText" Width="70" VerticalContentAlignment="Center"/>
+                  <TextBlock Text="W  (32 A, 2X4 / 2X4, 41.7(8.1), RING; else 20 A, 4 / 4, 27.8(5.4), RAD)"
+                             Style="{StaticResource FieldLabel}" Margin="6,0,0,0"/>
+                </StackPanel>
                 <CheckBox x:Name="HostBox" Content="Use rooms and spaces of this model when a fixture is in no room of the links"
                           Margin="0,6,0,0"/>
               </StackPanel>

@@ -58,3 +58,11 @@ def locks(doc):
 
 def save_locks(doc, names):
     _set(model_key(doc), u"|".join(sorted(names)))
+
+
+def ring_w():
+    return fill.ring_limit(_get("ring_w", u"%g" % fill.RING_ABOVE_W))
+
+
+def save_ring_w(value):
+    _set("ring_w", u"%g" % fill.ring_limit(value))

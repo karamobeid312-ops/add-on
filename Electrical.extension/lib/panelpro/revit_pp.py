@@ -109,7 +109,7 @@ def read(board, boxes, types, values, models):
     found = revit_desc.read(board.element, board.systems,
                             models if boxes.get(fill.NAME) else [], values)
     for c in found:
-        fill.apply(c, boxes, load_type(c, types))
+        fill.apply(c, boxes, load_type(c, types), fill.ring_limit(values.get("ring_w")))
     return ordered(found)
 
 

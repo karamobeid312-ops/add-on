@@ -24,7 +24,7 @@ NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "
          "NameBox", "LoadsBox", "DfBox", "WiringBox", "LayoutBox", "RcdBox", "BalanceBox",
          "PreviewTitle", "BoardText", "PreviewGrid", "SizeButton", "SizeInfo", "SizeGrid",
          "ResultGrid", "ResultsTabText", "SetupPanel", "SetupDone", "SetupReset",
-         "StyleCombo", "UpperBox", "HostBox", "TypeGrid")
+         "StyleCombo", "UpperBox", "HostBox", "TypeGrid", "RingText")
 ALL_FLOORS = u"All floors"
 FILL_TAB, SIZE_TAB, RESULTS_TAB = 0, 1, 2
 STYLE_TEXT = {
@@ -437,6 +437,7 @@ class PanelProWindow(object):
             if style in describe.STYLES else 0
         self.UpperBox.IsChecked = bool(self.values.get("upper", True))
         self.HostBox.IsChecked = bool(self.values.get("host_spaces", True))
+        self.RingText.Text = u"%g" % fill.ring_limit(self.values.get("ring_w"))
         self._fill_types(self.types)
 
     def _fill_types(self, types):
@@ -473,6 +474,8 @@ class PanelProWindow(object):
         self.values["style"] = describe.STYLES[max(self.StyleCombo.SelectedIndex, 0)]
         self.values["upper"] = bool(self.UpperBox.IsChecked)
         self.values["host_spaces"] = bool(self.HostBox.IsChecked)
+        self.values["ring_w"] = fill.ring_limit(self.RingText.Text)
+        self.RingText.Text = u"%g" % self.values["ring_w"]
         self.revit["save_values"](self.values)
         self._setup(False)
         if self.current is not None:

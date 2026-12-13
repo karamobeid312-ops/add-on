@@ -185,3 +185,26 @@ def test_locked_row_shows_what_it_has_and_main_board_not_editable():
     m = feeder.FeederRow(1, "MDB-1", 300.0)
     m.choose(cable=feeder.cable_options()[0])
     assert not m.can and not m.editable
+
+
+def _wired(watts, kind=POWER):
+    c = _circuit(kind=kind, old_wiring={"MCB": "", "Circuit_Wire_Size_mm2": "",
+                                        "Earth_Wire_Size_mm2": "", "Circuit_Type": "",
+                                        "Circuit_Wire_Rating": "", "DF": ""})
+    c.watts = watts
+    return c
+
+
+def test_ring_above_the_limit():
+    c = fill.apply(_wired(1800.0), {fill.WIRES: True}, lt.defaults()[-1], 1600.0)
+    assert c.wiring["MCB"] == "32" and c.wiring["Circuit_Type"] == "RING"
+    assert c.wiring["Circuit_Wire_Size_mm2"] == "2X4" and c.wiring["Circuit_Wire_Rating"] == "41.7(8.1)"
+    c = fill.apply(_wired(1600.0), {fill.WIRES: True}, lt.defaults()[-1], 1600.0)
+    assert c.wiring["MCB"] == "20" and c.wiring["Circuit_Type"] == "RAD"
+    c = fill.apply(_wired(5000.0, LIGHTING), {fill.WIRES: True}, lt.defaults()[0], 1600.0)
+    assert c.wiring["Circuit_Type"] == "RAD"          # lighting is never a ring
+
+
+def test_ring_limit_text():
+    assert fill.ring_limit("2000") == 2000.0
+    assert fill.ring_limit("abc") == fill.RING_ABOVE_W
