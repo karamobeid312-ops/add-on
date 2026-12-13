@@ -39,11 +39,11 @@ def save_boxes(values):
 
 
 def load_types():
-    return loadtypes.load(_get("load_types"))
+    return loadtypes.load(_get("load_types2"))
 
 
 def save_load_types(types):
-    _set("load_types", loadtypes.dump(types))
+    _set("load_types2", loadtypes.dump(types))
 
 
 def model_key(doc):

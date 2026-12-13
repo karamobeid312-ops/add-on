@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Load types and their demand factor (D.F), set in PanelPro's Setup (no Revit).
 
-A circuit's load type comes from its fixtures:
-  - only light fittings on it                      -> Lighting
+A circuit's load type (the office panel schedule columns LTG, Motor, SO,
+MISC, WH, AC) comes from:
+  - its Revit load classification, when that is the name of a type (LTG...)
+  - only light fittings on it                      -> LTG
   - else the first type (in the Setup's order) with one of its words in a
     fixture's family name, type name or type comments          -> that type
-  - else                                                       -> Power sockets
+  - else                                                       -> SO
 
 The table is kept in the pyRevit configuration as plain ASCII text,
 'name|word,word|df' rows joined by ';' (IronPython's json fails on some
@@ -13,8 +15,8 @@ names).
 """
 from __future__ import division
 
-LIGHTING = u"Lighting"
-POWER = u"Power sockets"
+LIGHTING = u"LTG"
+POWER = u"SO"
 
 
 class LoadType(object):
@@ -43,12 +45,14 @@ class LoadType(object):
         return "LoadType(%r, %r, %s)" % (self.name, self.words, self.df)
 
 
+# office D.F of each type (user, 2026-12-13)
 DEFAULTS = (
     (LIGHTING, (), u"0.9"),
-    (u"FCU", (u"FCU",), u"0.9"),
-    (u"Water heater", (u"WATER HEATER", u"HEATER", u"GEYSER"), u"1.0"),
-    (u"Hand dryer", (u"HAND DRYER", u"DRYER"), u"0.6"),
-    (u"Kitchen equipment", (u"KITCHEN", u"COOKER", u"OVEN", u"HOB"), u"0.8"),
+    (u"AC", (u"FCU", u"SPLIT", u"A/C", u"AC UNIT", u"AIR CONDITION", u"AHU", u"CASSETTE"),
+     u"0.9"),
+    (u"WH", (u"WATER HEATER", u"HEATER", u"GEYSER"), u"0.7"),
+    (u"Motor", (u"MOTOR", u"PUMP", u"EXHAUST FAN", u"LIFT", u"ELEVATOR", u"ESCALATOR"), u"0.7"),
+    (u"MISC", (u"HAND DRYER", u"DRYER", u"COOKER", u"OVEN", u"HOB", u"KITCHEN"), u"0.7"),
     (POWER, (), u"0.7"),
 )
 
@@ -91,10 +95,20 @@ def complete(types):
             [power or LoadType(POWER, (), base[POWER])])
 
 
-def classify(types, all_lighting, names):
-    """The LoadType of a circuit: `all_lighting` when only light fittings are
-    on it, `names` the family / type names and type comments of its fixtures."""
+def classify(types, all_lighting, names, classes=()):
+    """The LoadType of a circuit: `classes` its Revit load classifications
+    (name or abbreviation), `all_lighting` when only light fittings are on
+    it, `names` the family / type names and type comments of its fixtures."""
     types = complete(types)
+    picked = set()
+    for c in classes:
+        for part in (c or u"").replace(u",", u";").split(u";"):
+            part = part.strip().upper()
+            for t in types:
+                if part and t.name.upper() == part:
+                    picked.add(t.name)
+    if len(picked) == 1:
+        return next(t for t in types if t.name in picked)
     if all_lighting:
         return types[0]
     for t in types[1:-1]:

@@ -94,7 +94,13 @@ def load_type(circuit, types):
     for element in circuit.ref.Elements:
         if element is not None:
             names += _names(element)
-    return loadtypes.classify(types, circuit.kind == LIGHTING, names)
+    classes = []
+    for attr in ("LoadClassificationAbbreviations", "LoadClassifications"):
+        try:
+            classes.append(getattr(circuit.ref, attr) or u"")
+        except Exception:
+            pass
+    return loadtypes.classify(types, circuit.kind == LIGHTING, names, classes)
 
 
 def read(board, boxes, types, values, models):

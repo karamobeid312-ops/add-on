@@ -20,9 +20,24 @@ def _circuit(kind=POWER, old_wiring=None, feeder_=False, labels=("012 ROOM",)):
 def test_classify_lighting_fcu_power():
     types = lt.defaults()
     assert lt.classify(types, True, ["LED"]).name == lt.LIGHTING
-    assert lt.classify(types, False, ["Socket", "FCU Isolator"]).name == "FCU"
-    assert lt.classify(types, False, ["Electric Water Heater"]).name == "Water heater"
+    assert lt.classify(types, False, ["Socket", "FCU Isolator"]).name == "AC"
+    assert lt.classify(types, False, ["Electric Water Heater"]).name == "WH"
+    assert lt.classify(types, False, ["Booster Pump"]).name == "Motor"
+    assert lt.classify(types, False, ["Hand Dryer"]).name == "MISC"
     assert lt.classify(types, False, ["Duplex Socket"]).name == lt.POWER
+
+
+def test_office_df_defaults():
+    assert [(t.name, t.df) for t in lt.defaults()] == [
+        ("LTG", "0.9"), ("AC", "0.9"), ("WH", "0.7"), ("Motor", "0.7"), ("MISC", "0.7"),
+        ("SO", "0.7")]
+
+
+def test_revit_load_classification_first():
+    types = lt.defaults()
+    assert lt.classify(types, False, ["Duplex Socket"], ["WH"]).name == "WH"
+    assert lt.classify(types, False, ["FCU"], ["Power", "Power"]).name == "AC"
+    assert lt.classify(types, False, [], ["LTG; SO"]).name == "SO"   # two: by fixtures
 
 
 def test_first_matching_type_wins():
@@ -35,7 +50,7 @@ def test_dump_load_round_trip_and_complete():
     back = lt.load(lt.dump(types))
     assert [t.name for t in back] == [lt.LIGHTING, "Pumps", lt.POWER]
     assert back[1].words == ["PUMP", "BOOSTER"] and back[1].df == "0.85"
-    assert lt.load(u"") [0].df == "0.9"
+    assert lt.load(u"")[0].df == "0.9"
 
 
 def test_df_text():

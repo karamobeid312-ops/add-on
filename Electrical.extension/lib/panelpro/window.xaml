@@ -296,7 +296,7 @@
                           Margin="0,6,0,0"/>
               </StackPanel>
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
-                         Text="Demand factor of each load type. A circuit takes the first type with one of its words in a fixture's family name, type name or type comments; only light fittings = Lighting; anything else = Power sockets. Add a row at the bottom for a new type (words separated by commas)."/>
+                         Text="Demand factor of each load type. A circuit takes the type named by its Revit load classification (LTG, AC...); else the first type with one of its words in a fixture's family name, type name or type comments; only light fittings = LTG; anything else = SO. Add a row at the bottom for a new type (words separated by commas)."/>
               <DataGrid x:Name="TypeGrid" AutoGenerateColumns="False" CanUserAddRows="True"
                         CanUserDeleteRows="True" SelectionMode="Single" MinHeight="180"
                         GridLinesVisibility="Horizontal" HeadersVisibility="Column"
