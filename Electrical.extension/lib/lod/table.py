@@ -89,6 +89,18 @@ def rev_number(value):
     return int(match.group(0)) if match else None
 
 
+_ODD_DASHES = re.compile(u"[\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d]")
+_ANY_SPACE = re.compile(u"[\\s\u00ad\u200b\u200c\u200d\ufeff]+", re.UNICODE)
+
+
+def number_key(value):
+    """Sheet / document number for matching: any kind of dash as '-', no
+    spaces, upper case. '2202-108-vt-7500 - 00100' and the same number typed
+    with an en dash or a non-breaking hyphen are one sheet."""
+    value = _ODD_DASHES.sub(u"-", text(value))
+    return _ANY_SPACE.sub(u"", value).upper()
+
+
 def same_title(a, b):
     """Titles equal apart from case, spaces and spacing around dashes."""
     def norm(value):

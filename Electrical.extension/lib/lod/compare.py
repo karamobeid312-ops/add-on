@@ -4,7 +4,9 @@ side, and which sheet names, revisions and areas differ.
 
 Plain Python (no Revit), so it is tested outside Revit.
 """
-from lod.table import full_title, rev_number, rev_text, same_title, sheet_name, text
+from lod.table import (
+    full_title, number_key, rev_number, rev_text, same_title, sheet_name, text,
+)
 
 
 class Sheet(object):
@@ -48,12 +50,14 @@ class Comparison(object):
         self.duplicates = {}        # {number: [drawings]} repeated in the LOD
         self.no_rev_param = []      # matched sheets without the revision parameter
         self.no_area_param = []     # matched sheets without the area parameter
+        self.renumber = []          # [(drawing, sheet)] same name, another number in Revit
 
     def by_field(self, field):
         return [c for c in self.changes if c.field == field]
 
     def in_step(self):
-        return not (self.missing or self.extra or self.changes or self.duplicates)
+        return not (self.missing or self.extra or self.changes or self.duplicates or
+                    self.renumber)
 
 
 def same_rev(a, b):
@@ -73,15 +77,27 @@ def compare(table, sheets, prefix=u"", use_rev=True, use_area=False):
     result = Comparison()
     result.duplicates = table.duplicates()
     by_number = table.by_number()
+    lod_keys = set(number_key(n) for n in by_number)
     sheets_by_number = {}
     for s in sheets:
-        sheets_by_number.setdefault(s.number, s)
+        sheets_by_number.setdefault(number_key(s.number), s)
+    # sheets whose number is not in the LOD, by name: an LOD drawing with no
+    # sheet of its number may be in Revit under another number
+    loose = [s for s in sheets if number_key(s.number) not in lod_keys]
+    taken = set()
     for d in table.drawings:
         if by_number[d.number] is not d:
             continue                        # a repeated number: reported once
-        sheet = sheets_by_number.get(d.number)
+        sheet = sheets_by_number.get(number_key(d.number))
         if sheet is None:
-            result.missing.append(d)
+            wanted = sheet_name(d.title, prefix)
+            twin = [s for s in loose if id(s) not in taken and
+                    (same_title(s.name, wanted) or same_title(s.name, d.title))]
+            if twin:
+                taken.add(id(twin[0]))
+                result.renumber.append((d, twin[0]))
+            else:
+                result.missing.append(d)
             continue
         result.matched.append((d, sheet))
         wanted = sheet_name(d.title, prefix)
@@ -97,8 +113,7 @@ def compare(table, sheets, prefix=u"", use_rev=True, use_area=False):
                 result.no_area_param.append(sheet)
             elif text(sheet.area) != d.area:
                 result.changes.append(Change(sheet, d, Change.AREA, sheet.area, d.area))
-    result.extra = sorted((s for s in sheets if s.number not in by_number),
-                          key=lambda s: s.number)
+    result.extra = sorted((s for s in loose if id(s) not in taken), key=lambda s: s.number)
     return result
 
 
