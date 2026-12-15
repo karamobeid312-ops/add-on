@@ -8,7 +8,7 @@ state ('ok', 'warn', 'bad' or ''), do (ticked) and can (can be ticked).
 Plain Python (no Revit), so it is tested outside Revit.
 """
 from lod import keyplan, placeviews
-from lod.table import number_key, same_title, sheet_name
+from lod.table import number_key, sheet_name
 
 OK, WARN, BAD = "ok", "warn", "bad"
 
@@ -23,22 +23,13 @@ def row(key, number, c1=u"", c2=u"", c3=u"", status=u"", state=u"", do=False, ca
 
 def create_rows(table, sheets, prefix=u""):
     """LOD drawings with no sheet in the model, ticked; c1 sheet name, c2 rev,
-    c3 area. Repeated numbers are shown once, unticked. Numbers match
-    whatever the dashes, spaces or case; a drawing whose name is already on
-    a sheet with another number is shown unticked, with that number."""
+    c3 area. Repeated numbers are shown once, unticked. Matched on the
+    number only (unique per drawing, user 2026-12-15), whatever the dashes,
+    spaces or case."""
     existing = set(number_key(s.number) for s in sheets)
-    lod_keys = set(number_key(d.number) for d in table.drawings)
-    loose = [s for s in sheets if number_key(s.number) not in lod_keys]
     rows, seen = [], set()
     for d in table.drawings:
         if number_key(d.number) in existing:
-            continue
-        name = sheet_name(d.title, prefix)
-        twin = [s for s in loose if same_title(s.name, name) or same_title(s.name, d.title)]
-        if twin and d.number not in seen:
-            seen.add(d.number)
-            rows.append(row(d.number, d.number, name, d.rev, d.area,
-                            u"In Revit as %s" % twin[0].number, WARN, do=False, can=True))
             continue
         if d.number in seen:
             rows.append(row(u"dup:%s:%s" % (d.number, d.row), d.number,
@@ -65,9 +56,6 @@ def compare_rows(result):
     for c in result.changes:
         rows.append(row(change_key(c), c.sheet.number, c.field, c.old or u"(empty)",
                         c.new or u"(empty)", u"Will follow the LOD", WARN, do=True, can=True))
-    for d, s in result.renumber:
-        rows.append(row(u"renum:%s" % d.number, s.number, u"Sheet number", s.number, d.number,
-                        u"Same name, other number", WARN))
     for d in result.missing:
         rows.append(row(u"miss:%s" % d.number, d.number, u"Not in Revit", u"", d.title,
                         u"Create it in tab 1", BAD))

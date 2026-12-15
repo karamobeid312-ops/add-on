@@ -50,14 +50,12 @@ class Comparison(object):
         self.duplicates = {}        # {number: [drawings]} repeated in the LOD
         self.no_rev_param = []      # matched sheets without the revision parameter
         self.no_area_param = []     # matched sheets without the area parameter
-        self.renumber = []          # [(drawing, sheet)] same name, another number in Revit
 
     def by_field(self, field):
         return [c for c in self.changes if c.field == field]
 
     def in_step(self):
-        return not (self.missing or self.extra or self.changes or self.duplicates or
-                    self.renumber)
+        return not (self.missing or self.extra or self.changes or self.duplicates)
 
 
 def same_rev(a, b):
@@ -81,23 +79,12 @@ def compare(table, sheets, prefix=u"", use_rev=True, use_area=False):
     sheets_by_number = {}
     for s in sheets:
         sheets_by_number.setdefault(number_key(s.number), s)
-    # sheets whose number is not in the LOD, by name: an LOD drawing with no
-    # sheet of its number may be in Revit under another number
-    loose = [s for s in sheets if number_key(s.number) not in lod_keys]
-    taken = set()
     for d in table.drawings:
         if by_number[d.number] is not d:
             continue                        # a repeated number: reported once
         sheet = sheets_by_number.get(number_key(d.number))
         if sheet is None:
-            wanted = sheet_name(d.title, prefix)
-            twin = [s for s in loose if id(s) not in taken and
-                    (same_title(s.name, wanted) or same_title(s.name, d.title))]
-            if twin:
-                taken.add(id(twin[0]))
-                result.renumber.append((d, twin[0]))
-            else:
-                result.missing.append(d)
+            result.missing.append(d)
             continue
         result.matched.append((d, sheet))
         wanted = sheet_name(d.title, prefix)
@@ -113,7 +100,8 @@ def compare(table, sheets, prefix=u"", use_rev=True, use_area=False):
                 result.no_area_param.append(sheet)
             elif text(sheet.area) != d.area:
                 result.changes.append(Change(sheet, d, Change.AREA, sheet.area, d.area))
-    result.extra = sorted((s for s in loose if id(s) not in taken), key=lambda s: s.number)
+    result.extra = sorted((s for s in sheets if number_key(s.number) not in lod_keys),
+                          key=lambda s: s.number)
     return result
 
 

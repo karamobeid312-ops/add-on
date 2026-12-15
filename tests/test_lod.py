@@ -510,13 +510,12 @@ def test_sheet_with_odd_dash_is_not_new():
     assert len(result.matched) == 1 and not result.missing and not result.extra
 
 
-def test_same_name_other_number_is_not_ticked_new():
+def test_same_name_other_number_is_still_new():
+    """Only the number counts (user 2026-12-15)."""
     title = KEZAD + u"CCTV System Schematic Diagram"
     table = _Table([_Drawing(u"2202-108-VT-7500-00310", title)])
     sheets = [Sheet(1, u"E-310", title)]
     rows = studio.create_rows(table, sheets)
-    assert len(rows) == 1 and not rows[0]["do"] and u"E-310" in rows[0]["status"]
+    assert len(rows) == 1 and rows[0]["do"] and rows[0]["status"] == u"New sheet"
     result = compare(table, sheets)
-    assert not result.missing and not result.extra and len(result.renumber) == 1
-    crow = [r for r in studio.compare_rows(result) if r["key"].startswith(u"renum:")]
-    assert crow and not crow[0]["can"]
+    assert len(result.missing) == 1 and len(result.extra) == 1
