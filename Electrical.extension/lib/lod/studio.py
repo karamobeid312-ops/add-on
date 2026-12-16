@@ -240,28 +240,48 @@ def _differs(now, wanted):
 
 # ------------------------------------------------------------ 5 Scope boxes
 
-# the scope box a plan view takes from its name (user, 2026-10-25), first
-# rule that fits wins
-SCOPE_RULES = (
-    (r"\btower 1\b", u"Building 1"),
-    (r"\btower 2\b", u"Building 2"),
-    (r"\bpart 1\b", u"Parts GF & 1st 01"),
-    (r"\bpart 2\b", u"Parts GF & 1st 02"),
-    (r"\boverall\b", u"Overall GF & 1st"),
-)
+# the scope box a plan view takes from its name: [(words, scope box)], the
+# first rule with one of its words in the view name wins. KEZAD's (user,
+# 2026-10-25) are the defaults; each project sets its own in Setup.
+DEFAULT_SCOPE_RULES = [
+    (u"Tower 1", u"Building 1"),
+    (u"Tower 2", u"Building 2"),
+    (u"Part 1, Part 01", u"Parts GF & 1st 01"),
+    (u"Part 2, Part 02", u"Parts GF & 1st 02"),
+    (u"Overall", u"Overall GF & 1st"),
+]
 
 
-def scope_box_for(view_name):
+def parse_scope_rules(text):
+    """[(words, box)] from Setup's JSON text; the defaults when empty."""
+    import json
+    if not (text or u"").strip():
+        return list(DEFAULT_SCOPE_RULES)
+    try:
+        rules = json.loads(text)
+        return [(u"%s" % w, u"%s" % b) for w, b in rules if (u"%s" % w).strip()]
+    except (ValueError, TypeError):
+        return list(DEFAULT_SCOPE_RULES)
+
+
+def dump_scope_rules(rules):
+    import json
+    return json.dumps([[w, b] for w, b in rules if (w or u"").strip() and (b or u"").strip()])
+
+
+def scope_box_for(view_name, rules=None):
     """Name of the scope box the view's name asks for, or None."""
     import re
+    rules = DEFAULT_SCOPE_RULES if rules is None else rules
     k = placeviews.key(view_name)
-    for pattern, box in SCOPE_RULES:
-        if re.search(pattern, k):
-            return box
+    for words, box in rules:
+        for w in keyplan._words(words):
+            if re.search(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(placeviews.key(w)), k):
+                return box
     return None
 
 
-def scope_rows(views, boxes):
+def scope_rows(views, boxes, rules=None):
     """One row per plan view whose name asks for a scope box.
 
     views: [(view id, name, scope box id now or None)]
@@ -274,7 +294,7 @@ def scope_rows(views, boxes):
         by_key.setdefault(placeviews.key(name), bid)
     rows = []
     for vid, name, now in views:
-        want = scope_box_for(name)
+        want = scope_box_for(name, rules)
         if want is None:
             continue
         now_name = names.get(now, u"") if now else u""

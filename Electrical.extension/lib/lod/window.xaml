@@ -371,49 +371,89 @@
 
       <!-- setup: rarely changed, over the tabs -->
       <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
-        <Border Style="{StaticResource Card}" Margin="40,20" MaxWidth="1000">
+        <Border Style="{StaticResource Card}" Margin="30,14" MaxWidth="1100">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done"
+              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Save + close"
                       Style="{StaticResource PrimaryButton}"/>
-              <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+              <TextBlock Text="Project setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="SetupFileText" Style="{StaticResource Muted}" FontSize="11"
+                         VerticalAlignment="Center" Margin="12,0,12,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <Grid>
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="20"/>
-                <ColumnDefinition Width="1.4*"/>
-              </Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0">
-                <TextBlock Text="Title prefix left out of the sheet names (e.g. KEZAD Two Building - )" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="PrefixText"/>
-                <TextBlock Text="Sheet parameter holding the LOD revision (empty: not used)" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="RevText"/>
-                <TextBlock Text="Sheet parameter for the area (empty: not used)" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="AreaText"/>
-                <TextBlock Text="Key plan rules" Style="{StaticResource FieldLabel}"/>
-                <StackPanel Orientation="Horizontal">
-                  <Button x:Name="RulesButton" Content="Edit in Notepad..." Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
-                  <Button x:Name="RulesResetButton" Content="Back to the defaults" Style="{StaticResource SmallButton}"/>
-                </StackPanel>
-                <TextBlock x:Name="RulesInfo" Style="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0"/>
-              </StackPanel>
-              <DockPanel Grid.Column="2">
-                <DockPanel DockPanel.Dock="Top">
-                  <Button x:Name="ParamsButton" DockPanel.Dock="Right" Content="Read this sheet"
-                          Style="{StaticResource SmallButton}"
-                          ToolTip="The parameters of the open sheet's title block and families"/>
-                  <TextBlock Text="Parameters of the open sheet (to name key plan rules)" Style="{StaticResource FieldLabel}"/>
+            <TabControl Padding="10">
+              <TabItem Header="General">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="20"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Title prefix left out of the sheet names (e.g. Project Name - )" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="PrefixText"/>
+                      <TextBlock Text="Sheet parameter holding the LOD revision (empty: not used)" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="RevText"/>
+                      <TextBlock Text="Sheet parameter for the area (empty: not used)" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="AreaText"/>
+                      <TextBlock Text="Buildings told apart in sheet / view names (comma separated)" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="BuildingsText" ToolTip="e.g. Parking, Service, Substation, Guard Room"/>
+                      <TextBlock Text="Numbered parts (Tower 1 / Tower 2...), comma separated" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="NumberedText" ToolTip="e.g. Tower, Block, Zone"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="LOD Excel columns: only when LOD Studio does not find them by itself, type the start of the heading"
+                                 Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                      <TextBlock Text="Drawing number column" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="HeadNumberText" ToolTip="e.g. Document Reference Number (empty: found by itself)"/>
+                      <TextBlock Text="Title column" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="HeadTitleText" ToolTip="e.g. Description / Title"/>
+                      <TextBlock Text="Revision column" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="HeadRevText" ToolTip="e.g. Rev."/>
+                      <TextBlock Text="Area / building column" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="HeadAreaText" ToolTip="e.g. Area/Building References"/>
+                    </StackPanel>
+                  </Grid>
+                </ScrollViewer>
+              </TabItem>
+              <TabItem Header="Key plans">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                             Text="One row per Yes/No parameter of the title block. It is ticked on a sheet when the sheet name has one of the 'On' words (and all the 'And also' words, and none of the 'Off' words). Words are separated by commas. 'Always on' ticks it on every sheet."/>
+                  <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                    <Button x:Name="KeyReadButton" Content="Add the title block's Yes/No parameters"
+                            Style="{StaticResource SmallButton}" Margin="0,0,6,0"
+                            ToolTip="Read the Yes/No parameters of the title block picked on the Create sheets tab (one must be placed on a sheet)"/>
+                    <Button x:Name="KeyClearButton" Content="Remove all rows" Style="{StaticResource SmallButton}"/>
+                  </StackPanel>
+                  <DataGrid x:Name="KeyRulesGrid" AutoGenerateColumns="False" CanUserAddRows="True"
+                            CanUserDeleteRows="True" SelectionMode="Single" GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Title block Yes/No parameter" Binding="{Binding parameter}" Width="2*"/>
+                      <DataGridTextColumn Header="On when the sheet name has" Binding="{Binding on}" Width="3*"/>
+                      <DataGridTextColumn Header="And also has" Binding="{Binding also}" Width="2*"/>
+                      <DataGridTextColumn Header="Off when it has" Binding="{Binding off}" Width="3*"/>
+                      <DataGridCheckBoxColumn Header="Always on" Binding="{Binding always}" Width="70"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
                 </DockPanel>
-                <DataGrid x:Name="ParamsGrid" Style="{StaticResource Grid}" Margin="0,6,0,0">
-                  <DataGrid.Columns>
-                    <DataGridTextColumn Header="Parameter" Binding="{Binding c1}" Width="2*" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Kind" Binding="{Binding c2}" Width="*" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="Value" Binding="{Binding c3}" Width="2*" IsReadOnly="True"/>
-                  </DataGrid.Columns>
-                </DataGrid>
-              </DockPanel>
-            </Grid>
+              </TabItem>
+              <TabItem Header="Scope boxes">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                             Text="A plan view gets the scope box of the first row with one of its words in the view name (words separated by commas). Add a row at the bottom."/>
+                  <DataGrid x:Name="ScopeRulesGrid" AutoGenerateColumns="False" CanUserAddRows="True"
+                            CanUserDeleteRows="True" SelectionMode="Single" GridLinesVisibility="Horizontal"
+                            HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Words in the view name" Binding="{Binding words}" Width="2*"/>
+                      <DataGridComboBoxColumn Header="Scope box" SelectedItemBinding="{Binding box}" Width="2*"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </TabItem>
+            </TabControl>
           </DockPanel>
         </Border>
       </Grid>

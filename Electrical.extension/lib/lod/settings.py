@@ -10,7 +10,11 @@ DEFAULTS = {
     "area_param": "",           # sheet parameter for 'Area/Building References' ('' = none)
     "title_block": "",          # 'Family : Type' of the title block for new sheets
     "keyplan_rules": "",        # JSON list of key plan rules ('' = the default rules)
-    "rev_issues": "",           # JSON {model: {issues back (1 = newest): Revit revision id}}
+    "rev_issues": "",
+    "scope_rules": "",          # JSON [[words, scope box]] ('' = the defaults)
+    "buildings": "Parking, Service, Substation, Guard Room",   # Place Views words
+    "numbered": "Tower, Block, Zone",
+    "headings": "",             # JSON {kind: LOD column heading} set by hand           # JSON {model: {issues back (1 = newest): Revit revision id}}
 }
 
 

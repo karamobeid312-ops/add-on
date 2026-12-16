@@ -244,6 +244,52 @@ def parameters_on(doc, sheet):
     return rows
 
 
+def _is_yes_no(p):
+    if p.StorageType != StorageType.Integer:
+        return False
+    d = p.Definition
+    try:
+        from Autodesk.Revit.DB import SpecTypeId
+        return d.GetDataType() == SpecTypeId.Boolean.YesNo
+    except Exception:
+        try:
+            from Autodesk.Revit.DB import ParameterType
+            return d.ParameterType == ParameterType.YesNo
+        except Exception:
+            return False
+
+
+def title_block_yes_no(doc, label=u""):
+    """Names of the Yes/No instance parameters of a placed title block of
+    `label` ('Family : Type'; any title block when none of it is placed),
+    in the family's order; [] when no title block is placed."""
+    placed = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks)
+                  .WhereElementIsNotElementType())
+    if not placed:
+        return []
+    pick = None
+    for tb in placed:
+        try:
+            if u"%s : %s" % (tb.Symbol.FamilyName, _name(tb.Symbol)) == label:
+                pick = tb
+                break
+        except Exception:
+            continue
+    if pick is None and label:
+        family = label.split(u" : ")[0]
+        pick = next((tb for tb in placed if getattr(tb.Symbol, "FamilyName", None) == family),
+                    None)
+    pick = pick or placed[0]
+    names = []
+    for p in pick.Parameters:
+        try:
+            if _is_yes_no(p) and not p.IsReadOnly and p.Definition.Name not in names:
+                names.append(p.Definition.Name)
+        except Exception:
+            continue
+    return sorted(names, key=lambda n: n.lower())
+
+
 def selected_sheets(doc, uidoc):
     found = []
     for i in uidoc.Selection.GetElementIds():

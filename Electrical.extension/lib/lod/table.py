@@ -153,10 +153,14 @@ _HEADINGS = (
 )
 
 
-def _kind(heading):
+def _kind(heading, headings=None):
     low = text(heading).lower()
     if not low:
         return None
+    for kind, word in (headings or {}).items():       # set in Setup: first
+        word = text(word).lower()
+        if word and low.startswith(word):
+            return kind
     for kind, words in _HEADINGS:
         for word in words:
             if kind == "rev":
@@ -167,13 +171,13 @@ def _kind(heading):
     return None
 
 
-def find_header(rows):
+def find_header(rows, headings=None):
     """(row index, {kind: column index}) of the header row: the first row
     with a document number and a title heading."""
     for r, row in enumerate(rows):
         columns = {}
         for c, value in enumerate(row):
-            kind = _kind(value)
+            kind = _kind(value, headings)
             if kind and kind not in columns:
                 columns[kind] = c
         if "number" in columns and "title" in columns:
@@ -192,10 +196,10 @@ def _ticked(value):
     return bool(value) and value not in (u"-", u"0", u"x", u"X", u"no", u"No", u"NO")
 
 
-def read_rows(rows, sheet_name=u""):
+def read_rows(rows, sheet_name=u"", headings=None):
     """Table of drawings from a sheet's cell values (list of rows, each a
     list of values, top-left cell first)."""
-    header, columns = find_header(rows)
+    header, columns = find_header(rows, headings)
     if header is None:
         raise NoTable(u"No header with 'Document Reference Number' and "
                       u"'Description / Title' on sheet '%s'." % sheet_name)
@@ -229,13 +233,13 @@ def read_rows(rows, sheet_name=u""):
     return Table(sheet_name, drawings, [h for _, h in stage_cols], header + 1)
 
 
-def pick_sheet(sheets):
+def pick_sheet(sheets, headings=None):
     """The (name, rows) of the drawings table among (name, rows) pairs:
     a sheet named 'Drawings' first, otherwise the one with the most drawings."""
     best = None
     for name, rows in sheets:
         try:
-            table = read_rows(rows, name)
+            table = read_rows(rows, name, headings)
         except NoTable:
             continue
         if not table.drawings:

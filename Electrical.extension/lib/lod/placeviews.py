@@ -94,10 +94,31 @@ def match(sheets, views, prefix=u""):
 
 # ------------------------------------------------------------ by plan
 
-_BUILDINGS = ((u"parking", u"parking"), (u"service", u"service"), (u"substation", u"substation"),
-              (u"guard room", u"guard room"))
-_DROP = set(u"""kezad two building buildings main floor floors plan plans system systems
-overall part tower typical ground roof layout of the and & level""".split())
+# the words that tell buildings and numbered parts apart in sheet and view
+# names; each project sets its own in Setup (configure)
+DEFAULT_BUILDINGS = u"Parking, Service, Substation, Guard Room"
+DEFAULT_NUMBERED = u"Tower, Block, Zone"
+_BASE_DROP = set(u"""building buildings main floor floors plan plans system systems
+overall part typical ground roof layout of the and & level""".split())
+_BUILDINGS = ()
+_NUMBERED = ()
+_DROP = set()
+
+
+def _split(text):
+    return [w.strip().lower() for w in (text or u"").split(u",") if w.strip()]
+
+
+def configure(buildings=DEFAULT_BUILDINGS, numbered=DEFAULT_NUMBERED, prefix=u""):
+    """Set the project's words: `buildings` ('Parking, Service'), `numbered`
+    ('Tower, Block': Tower 1 and Tower 2 are told apart) and the title
+    `prefix`, whose words are left out ('KEZAD Two Building - ')."""
+    global _BUILDINGS, _NUMBERED, _DROP
+    _BUILDINGS = tuple((key(w), key(w)) for w in _split(buildings) if key(w))
+    _NUMBERED = tuple(key(w) for w in _split(numbered) if key(w))
+    _DROP = set(_BASE_DROP) | set(_NUMBERED) | set(key(prefix).split())
+
+
 _ORDINAL = re.compile(r"\b(\d+)(?:st|nd|rd|th)\b")
 
 
@@ -111,7 +132,11 @@ def fingerprint(name):
     """
     k = key(name)
     building = next((b for word, b in _BUILDINGS if word in k), u"main")
-    tower = re.search(r"\btower (\d+)\b", k)
+    tower = None
+    for word in _NUMBERED:
+        tower = re.search(r"\b%s (\d+)\b" % re.escape(word), k)
+        if tower:
+            break
     part = re.search(r"\bpart (\d+)\b", k)
     floors = set(_ORDINAL.findall(k))
     if re.search(r"\bground\b|\bgf\b", k):
@@ -119,7 +144,8 @@ def fingerprint(name):
     if re.search(r"\broof\b", k):
         floors.add(u"r")
     rest = _ORDINAL.sub(u" ", k)
-    rest = re.sub(r"\b(tower|part) \d+\b", u" ", rest)
+    rest = re.sub(r"\b(%s) \d+\b" % u"|".join(re.escape(w) for w in _NUMBERED + (u"part",)),
+                  u" ", rest)
     for word, _ in _BUILDINGS:
         rest = rest.replace(word, u" ")
     system = u" ".join(w for w in rest.split() if w not in _DROP and not w.isdigit()
@@ -150,3 +176,6 @@ def match_by_plan(sheets, views):
         if candidates:
             found[sheet_id] = [v for _, _, v in sorted(candidates)]
     return found
+
+
+configure()
