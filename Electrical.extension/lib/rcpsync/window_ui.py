@@ -257,7 +257,8 @@ class SyncWindow(object):
             elif not mv.needed:
                 can = False
             items.append(({"key": k, "floor": h.floor, "category": h.category, "mine": h.label,
-                           "theirs": mv.arch.label, "move": m.mm(mv.plan) if mv.dx or mv.dy
+                           "theirs": u"%s  [id %s]" % (mv.arch.label, (u"%s" % mv.arch.key)[1:]),
+                           "move": m.mm(mv.plan) if mv.dx or mv.dy
                            else u"", "height": (u"%+d" % m.mm(mv.dz)) if mv.dz else u"",
                            "turn": (u"%+d" % round(mv.turn)) if mv.turn else u"",
                            "hosted": u"Yes" if h.hosted else u"", "status": status,

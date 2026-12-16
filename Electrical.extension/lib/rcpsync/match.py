@@ -45,6 +45,10 @@ DEVICE_CATEGORIES = ("OST_LightingFixtures", "OST_LightingDevices", "OST_FireAla
 
 
 class Fixture(object):
+    """x, y: the CENTRE of the fixture's body in plan, not its insertion
+    point: families are often drawn away from their origin, so insertion
+    point to insertion point put a detector beside the arch one."""
+
     def __init__(self, key, cat_key, category, family, type_name, x, y, z, angle=0.0,
                  floor=u"", hosted=False, mark=u""):
         self.key = key
@@ -287,7 +291,11 @@ class Move(object):
         self.host, self.arch = h, a
         self.dx, self.dy = pair_.dx, pair_.dy
         self.dz = pair_.dz if use_height and not h.hosted else 0.0
-        self.turn = pair_.turn if use_turn else 0.0
+        # a different family's 0 degrees means nothing for yours (a round
+        # arch detector turned 37 degrees would turn your symbol): only the
+        # same family is turned
+        same = h.family.strip().lower() == a.family.strip().lower()
+        self.turn = pair_.turn if use_turn and same else 0.0
         self.plan = math.hypot(self.dx, self.dy)
         self.height_off = abs(pair_.dz) > tolerance
         if self.plan <= tolerance:

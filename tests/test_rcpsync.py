@@ -87,3 +87,11 @@ def test_moves_unhosted_and_hosted():
     near = fx(11, LF, u"X", 0.5 * tol, 0, z=9.0)
     mv = m.Move(m.Pair(h, near, 0.0))
     assert not mv.needed and mv.status == u"In place"
+
+
+def test_turn_only_same_family():
+    h = fx(1, FA, u"Mine SD", 0, 0, angle=0.0)
+    other = fx(10, FA, u"Arch Smoke", 1, 0, angle=37.0)
+    same = fx(11, FA, u"Mine SD", 1, 0, angle=37.0)
+    assert m.Move(m.Pair(h, other, 1.0)).turn == 0.0
+    assert round(m.Move(m.Pair(h, same, 1.0)).turn) == 37

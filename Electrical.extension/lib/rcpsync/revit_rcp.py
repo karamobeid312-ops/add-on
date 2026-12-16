@@ -107,6 +107,23 @@ def _is_hosted(element):
         return False
 
 
+BODY_MAX = 3000.0 / 304.8        # a box wider than this is not the fixture's body
+
+
+def _centre(element, point, transform=None):
+    """Plan centre of the element's body (its bounding box), in your
+    model's coordinates; its insertion point when it has no sensible box."""
+    try:
+        box = element.get_BoundingBox(None)
+    except Exception:
+        box = None
+    if box is None or max(box.Max.X - box.Min.X, box.Max.Y - box.Min.Y) > BODY_MAX:
+        c = point
+    else:
+        c = XYZ((box.Min.X + box.Max.X) / 2, (box.Min.Y + box.Max.Y) / 2, point.Z)
+    return transform.OfPoint(c) if transform is not None else c
+
+
 def _instances(doc, cat_keys):
     for name in cat_keys:
         bic = _bic(name)
@@ -142,8 +159,9 @@ def read_host(doc, all_levels):
             continue
         family = _family(e)
         floor = floor_of(p.Z, all_levels)[0]
+        c = _centre(e, p)
         f = Fixture(id_int(e.Id), cat_key, _label_of(cat_key), family, _type_name(e),
-                    p.X, p.Y, p.Z, _angle(e.FacingOrientation), floor, _is_hosted(e))
+                    c.X, c.Y, p.Z, _angle(e.FacingOrientation), floor, _is_hosted(e))
         f.grouped = id_int(e.GroupId) != id_int(ElementId.InvalidElementId)
         f.pinned = bool(getattr(e, "Pinned", False))
         out.append(f)
@@ -175,6 +193,7 @@ def read_arch(link, all_levels):
         if p is None:
             continue
         q = t.OfPoint(p)
+        c = _centre(e, p, t)
         name, floor_z = floor_of(q.Z, all_levels)
         if cat_key in (c for c, _ in ARCH_EXTRA) and q.Z - floor_z < HIGH:
             continue
@@ -183,7 +202,7 @@ def read_arch(link, all_levels):
         except Exception:
             facing = None
         out.append(Fixture(u"A%d" % id_int(e.Id), cat_key, _label_of(cat_key), _family(e),
-                           _type_name(e), q.X, q.Y, q.Z, _angle(facing), name, False))
+                           _type_name(e), c.X, c.Y, q.Z, _angle(facing), name, False))
     return out
 
 
@@ -279,9 +298,10 @@ def _move_one(doc, mv, shifts):
     if mv.dx or mv.dy or mv.dz:
         ElementTransformUtils.MoveElement(doc, eid, XYZ(mv.dx, mv.dy, mv.dz))
     if mv.turn:
-        e = doc.GetElement(eid)
-        p = e.Location.Point
-        axis = Line.CreateBound(p, XYZ(p.X, p.Y, p.Z + 1.0))
+        # turn about the body's centre, now on the arch fixture's
+        z = doc.GetElement(eid).Location.Point.Z
+        cx, cy = mv.host.x + mv.dx, mv.host.y + mv.dy
+        axis = Line.CreateBound(XYZ(cx, cy, z), XYZ(cx, cy, z + 1.0))
         ElementTransformUtils.RotateElement(doc, eid, axis, math.radians(mv.turn))
     for s in shifts:
         try:
