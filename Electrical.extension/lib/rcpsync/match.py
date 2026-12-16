@@ -24,7 +24,9 @@ FT = 304.8                      # mm per foot
 
 # words that tell what a fixture is, whatever the family is called
 GROUPS = (
-    (u"smoke", u"heat", u"detector", u"multi", u"multisensor", u"multicriteria"),
+    (u"smoke", u"optical", u"photoelectric", u"photo", u"ionisation", u"ionization"),
+    (u"heat", u"thermal", u"rate of rise", u"ror", u"fixed temperature"),
+    (u"multi", u"multisensor", u"multicriteria", u"combined"),
     (u"speaker", u"loudspeaker", u"pa", u"ceiling speaker", u"horn"),
     (u"sounder", u"strobe", u"beacon", u"vad", u"flasher"),
     (u"exit", u"emergency", u"em", u"escape"),
@@ -36,6 +38,9 @@ GROUPS = (
     (u"pendant", u"chandelier"),
     (u"wall", u"bracket"),
 )
+# short type names used for detectors: O(ptical) = smoke, H = heat...
+TYPE_CODES = {u"o": 0, u"s": 0, u"sd": 0, u"os": 0, u"opt": 0, u"h": 1, u"hd": 1, u"ht": 1,
+              u"m": 2, u"ms": 2, u"mc": 2}
 
 # arch categories that are surely fixtures; others (generic models,
 # specialty equipment) are only used when mapped by hand or by a sure guess
@@ -97,6 +102,15 @@ def _groups(text):
     return found
 
 
+def _type_groups(type_name):
+    """Groups of one of your type names, short codes (O, H, M) included."""
+    found = _groups(type_name)
+    code = u" ".join(_words(type_name))
+    if code in TYPE_CODES:
+        found.add(TYPE_CODES[code])
+    return found
+
+
 def _clean(text):
     """Name without office prefixes and numbers: 'DM_EL_LF_Downlight-01'
     -> 'downlight'."""
@@ -113,11 +127,41 @@ def similarity(a, b):
     return ratio
 
 
-def guess_target(arch_cat, arch_family, arch_type, host_families):
-    """Your family for one arch type. host_families: {family: cat_key}."""
+def guess_target(arch_cat, arch_family, arch_type, host_families, host_types=None):
+    """Your family, or 'family : type', for one arch type.
+    host_families: {family: cat_key}; host_types: {family: [type names]}."""
+    host_types = host_types or {}
+    target = _guess_family(arch_cat, arch_family, arch_type, host_families, host_types)
+    types = sorted(set(host_types.get(target, ())))
+    if len(types) > 1:
+        # one family, several types (smoke 'O', heat 'H'): the type whose
+        # name says the same thing as the arch's
+        want = _groups(arch_family + u" " + arch_type)
+        hits = [t for t in types if want & _type_groups(t)]
+        if len(hits) == 1:
+            return type_key(target, hits[0])
+    return target
+
+
+def _guess_family(arch_cat, arch_family, arch_type, host_families, host_types):
     if arch_family in host_families:
         return arch_family
     name = arch_family + u" " + arch_type
+    # first: your families that say the same thing (smoke, heat, speaker),
+    # in the family name or in a type name ('Detector : O' is smoke)
+    want = _groups(name)
+    if want:
+        said = {}
+        for family, cat in host_families.items():
+            if arch_cat in DEVICE_CATEGORIES and cat != arch_cat:
+                continue
+            got = set(_groups(family))
+            for t in host_types.get(family, ()):
+                got |= _type_groups(t)
+            if want & got:
+                said[family] = similarity(name, family) + len(want & got)
+        if said:
+            return sorted(said, key=lambda f: (-said[f], f))[0]
     best, best_score = None, 0.0
     for family, cat in host_families.items():
         score = similarity(name, family)
@@ -136,9 +180,11 @@ def guess_target(arch_cat, arch_family, arch_type, host_families):
 def guess_map(arch, host, saved=None):
     """{arch type key: target} for every arch type: the saved choice when
     it is still valid, else a guess."""
-    host_families = {}
+    host_families, host_types = {}, {}
     for h in host:
         host_families.setdefault(h.family, h.cat_key)
+        host_types.setdefault(h.family, set()).add(h.type_name)
+    keys = set(h.type_key for h in host)
     saved = saved or {}
     out = {}
     for a in arch:
@@ -146,11 +192,31 @@ def guess_map(arch, host, saved=None):
         if k in out:
             continue
         s = saved.get(k)
-        if s in (SKIP, SAME) or s in host_families:
+        if s in (SKIP, SAME) or s in host_families or s in keys:
             out[k] = s
         else:
-            out[k] = guess_target(a.cat_key, a.family, a.type_name, host_families)
+            out[k] = guess_target(a.cat_key, a.family, a.type_name, host_families, host_types)
     return out
+
+
+def target_options(host):
+    """The type map's choices: SAME, SKIP, your families, then 'family :
+    type' for families with more than one type."""
+    types = {}
+    for h in host:
+        if h.family:
+            types.setdefault(h.family, set()).add(h.type_name)
+    families = sorted(types, key=lambda f: f.lower())
+    out = [SAME, SKIP] + families
+    for f in families:
+        if len(types[f]) > 1:
+            out += [type_key(f, t) for t in sorted(types[f])]
+    return out
+
+
+def family_of(target):
+    """Family part of a target ('family' or 'family : type')."""
+    return target.split(u" : ")[0] if u" : " in target else target
 
 
 def map_text(targets):
@@ -209,6 +275,8 @@ def compatible(host, arch, targets):
         return False
     if target == SAME:
         return host.cat_key == arch.cat_key
+    if u" : " in target:
+        return host.type_key == target
     return host.family == target
 
 
@@ -271,7 +339,7 @@ def relevant_arch(arch, host, targets, cat_keys):
         t = targets.get(a.type_key, SKIP)
         if t == SKIP:
             continue
-        cat = a.cat_key if t == SAME else family_cat.get(t)
+        cat = a.cat_key if t == SAME else family_cat.get(family_of(t))
         if cat in cat_keys:
             out.append(a)
     return out

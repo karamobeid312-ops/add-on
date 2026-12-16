@@ -95,3 +95,21 @@ def test_turn_only_same_family():
     same = fx(11, FA, u"Mine SD", 1, 0, angle=37.0)
     assert m.Move(m.Pair(h, other, 1.0)).turn == 0.0
     assert round(m.Move(m.Pair(h, same, 1.0)).turn) == 37
+
+
+def test_heat_goes_to_your_heat_type():
+    host = [fx(1, FA, u"DM_EL_FAS_Detector_Above_Ceiling", 0, 0, type_name=u"O"),
+            fx(2, FA, u"DM_EL_FAS_Detector_Above_Ceiling", 9, 0, type_name=u"H")]
+    arch = [m.Fixture(u"A1", FA, FA, u"Fire_Alarm-Smoke_Detector", u"Std", 1, 0, 9.0, floor=u"L1"),
+            m.Fixture(u"A2", FA, FA, u"Fire_Alarm-Heat_Detector", u"Std", 1.5, 0, 9.0, floor=u"L1")]
+    t = m.guess_map(arch, host)
+    assert t[u"Fire_Alarm-Smoke_Detector : Std"] == u"DM_EL_FAS_Detector_Above_Ceiling : O"
+    assert t[u"Fire_Alarm-Heat_Detector : Std"] == u"DM_EL_FAS_Detector_Above_Ceiling : H"
+    r = m.pair(host, arch, t, radius=20.0)
+    assert sorted((p.host.key, p.arch.key) for p in r.pairs) == [(1, u"A1"), (2, u"A2")]
+    opts = m.target_options(host)
+    assert u"DM_EL_FAS_Detector_Above_Ceiling : H" in opts and opts[:2] == [m.SAME, m.SKIP]
+    # separate heat and smoke families
+    host2 = {u"DM_FA_Smoke": FA, u"DM_FA_Heat": FA}
+    assert m.guess_target(FA, u"Heat Detector", u"", host2) == u"DM_FA_Heat"
+    assert m.guess_target(FA, u"Smoke Detector", u"", host2) == u"DM_FA_Smoke"

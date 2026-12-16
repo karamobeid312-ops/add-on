@@ -379,8 +379,7 @@ class SyncWindow(object):
             self.ToleranceText.Text = u"%d" % st["tolerance"]
             self.HeightCheck.IsChecked = bool(st["height"])
             self.TurnCheck.IsChecked = bool(st["turn"])
-            families = sorted(set(h.family for h in self.host if h.family), key=lambda s: s.lower())
-            self.target_column.ItemsSource = ui.strings([m.SAME, m.SKIP] + families)
+            self.target_column.ItemsSource = ui.strings(m.target_options(self.host))
             counts, cats = {}, {}
             for a in self.arch:
                 counts[a.type_key] = counts.get(a.type_key, 0) + 1
