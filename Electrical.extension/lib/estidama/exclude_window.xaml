@@ -1,0 +1,64 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Exclude rooms" Width="900" Height="640" MinWidth="700" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="WriteBox">
+      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"/>
+    </DataTemplate>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="LPD" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Exclude rooms" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Tick the rooms to leave out of the LPD (shell and core, unlit...). Saved per project, nothing is written to Revit." Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Margin="4,0,0,0"/>
+        <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Save" Style="{StaticResource PrimaryButton}" Margin="4,0,4,0"/>
+        <TextBlock x:Name="CountText" VerticalAlignment="Center" FontWeight="SemiBold"/>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button x:Name="UntickButton" DockPanel.Dock="Right" Content="Untick shown" Style="{StaticResource SmallButton}" Margin="6,0,0,0"/>
+        <Button x:Name="TickButton" DockPanel.Dock="Right" Content="Tick shown" Style="{StaticResource SmallButton}" Margin="6,0,0,0"/>
+        <TextBlock DockPanel.Dock="Left" Text="Level" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+        <ComboBox x:Name="LevelCombo" DockPanel.Dock="Left" Width="200"/>
+        <TextBlock DockPanel.Dock="Left" Text="Search" Style="{StaticResource BarLabel}"/>
+        <TextBox x:Name="SearchText" DockPanel.Dock="Left" Width="200"/>
+        <TextBlock/>
+      </DockPanel>
+    </Border>
+
+    <DataGrid x:Name="RoomGrid" Margin="10" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Extended">
+      <DataGrid.Columns>
+        <DataGridTemplateColumn Header="Exclude" Width="58" CellTemplate="{StaticResource WriteBox}"/>
+        <DataGridTextColumn Header="Level" Binding="{Binding level}" Width="1.5*" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Room" Binding="{Binding number}" Width="80" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Name" Binding="{Binding name}" Width="2.5*" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Area m2" Binding="{Binding area}" Width="70" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Fittings" Binding="{Binding count}" Width="60" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Space type (name rule)" Binding="{Binding type}" Width="2*" IsReadOnly="True"/>
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</Window>

@@ -543,6 +543,35 @@ The **Model Check** panel of the **Electrical** tab:
 | Measured | Against both side faces of the wall, in 3D: the fixture's insertion point (face-based families have it on the face they are placed on) and the points of its 3D geometry. The fixture's side is the face its insertion point is nearest, or for wall-hosted families the face its body sticks out of most. A back box behind the face is fine as long as part of the fixture is in front of it, so flush fixtures pass. |
 | Not read | Curtain walls and walls whose faces Revit cannot give. |
 
+## Estidama: LPD Studio and EM Schedule
+
+**Estidama > LPD Studio** works out the interior lighting power density
+(ASHRAE 90.1-2007 space-by-space). Rooms (name, number, level, area,
+outline) come from the arch link; light fittings from this model. Each
+fitting counts in the room outline it hangs in, on its storey (the smallest
+room when two overlap). Every normal fitting is 30 W (the box on the top
+bar; Setup can give a fitting code its own watts); emergency / exit fittings
+are left out by family / type name words and type marks like S1. A room's
+space type comes from its name by ordered rules in Setup (AR = Restroom,
+Guard = Office, Lift / Canopy / Terrace / Shell = excluded) and can be
+picked by hand per room. Rooms are ticked out in a separate *Exclude rooms*
+window. The *Typical floors* tab gives each level a multiplier (all x1 =
+all floors modelled). Export writes the office Interior_LPD layout.
+
+**Estidama > EM Schedule** builds the energy metering schedule (RE-R2,
+90 % metered) from the boards and circuits: every final board and every
+load fed straight from a main / sub-main board is a metering point; a
+point of 10 kW or more (a board judged as a whole) is metered; boards with
+several load types are split into LIGHTING / POWER / AIR CONDITIONING rows
+(MULTIMETERED); below 90 % the largest non-metered points are added (yellow,
+"added to reach 90%"). kWh/yr = kW x 10 h x 5 d x 52 wk. CT = the standard
+size at or above the board's Upstream_Protection_Rating_A; model from the
+Setup table, else TBC. Export writes the office EM schedule layout with the
+corrected metering % (metered / (metered + non-metered)).
+
+Neither tool writes to Revit or needs a new parameter: exclusions, picked
+space types, multipliers and Setup are kept in the pyRevit configuration.
+
 ## Install
 
 1. Install pyRevit.
