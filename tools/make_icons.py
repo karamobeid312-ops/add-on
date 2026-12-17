@@ -292,6 +292,29 @@ def check_settings(c, ink):
     settings_gear(c, ink, GREEN, glyph)
 
 
+def lpd_studio(c, ink):
+    """A light bulb over a floor square: lighting power per m2."""
+    c.fill([rect(3, 23, 29, 29)], GREEN)
+    stroke(c, [(3, 23), (29, 23)], 1.2, ink)
+    c.fill([circle(16, 10, 7)], AMBER)
+    stroke(c, circle(16, 10, 7), 1.5, ink, closed=True)
+    c.fill([rect(13, 16, 19, 20.5)], ink)
+    for x in (9, 16, 23):
+        stroke(c, [(x, 25.2), (x, 26.8)], 1.2, WHITE)
+
+
+def em_schedule(c, ink):
+    """An energy meter: dial with a needle and a green tick."""
+    c.fill([rounded(4, 3, 28, 29, 4)], WHITE)
+    stroke(c, rounded(4, 3, 28, 29, 4), 1.5, ink, closed=True)
+    arc = [(16 + 8 * math.cos(math.radians(a)), 17 - 8 * math.sin(math.radians(a)))
+           for a in range(180, -1, -15)]
+    stroke(c, arc, 1.5, ink)
+    stroke(c, [(16, 17), (21, 11.5)], 1.6, RED)
+    c.fill([circle(16, 17, 1.6)], ink)
+    c.fill([rect(9, 21.5, 23, 25.5)], GREEN)
+
+
 TAB = "Electrical.extension/Electrical.tab/"
 ICONS = [
     (TAB + "Power.panel/Power Studio.pushbutton", power_studio),
@@ -305,6 +328,8 @@ ICONS = [
     (TAB + "Dimensions.panel/Settings.pushbutton", dim_settings),
     (TAB + "Model Check.panel/Wall Fixtures.pushbutton", wall_fixtures),
     (TAB + "Model Check.panel/Settings.pushbutton", check_settings),
+    (TAB + "Estidama.panel/LPD Studio.pushbutton", lpd_studio),
+    (TAB + "Estidama.panel/EM Schedule.pushbutton", em_schedule),
 ]
 
 
