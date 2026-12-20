@@ -186,16 +186,40 @@ def _style(data, row, col):
             options.BackgroundColor = True
     except Exception:
         pass
-    line = _line_style(data, row, col, style)
-    if line is not None:            # a line above and below the block, so
-        for side in ("BorderTopLineStyle", "BorderBottomLineStyle"):   # RCD
-            try:                    # sections are split (user, 2026-12-20)
-                setattr(style, side, line)
-                setattr(options, side, True)
-            except Exception:
-                pass
     style.SetCellStyleOverrideOptions(options)
     data.SetCellStyle(row, col, style)
+
+
+def _set_border(data, row, col, sides, line):
+    """Put `line` on these sides of one cell (an override of its style)."""
+    from Autodesk.Revit.DB import TableCellStyle
+    style = TableCellStyle(data.GetTableCellStyle(row, col))
+    options = style.GetCellStyleOverrideOptions()
+    for side in sides:
+        setattr(style, side, line)
+        setattr(options, side, True)
+    style.SetCellStyleOverrideOptions(options)
+    data.SetCellStyle(row, col, style)
+
+
+def _thin_lines(doc):
+    """The 'Thin Lines' line style (else any Lines style) of the model."""
+    from Autodesk.Revit.DB import BuiltInCategory, FilteredElementCollector, GraphicsStyle
+    best = None
+    for gs in FilteredElementCollector(doc).OfClass(GraphicsStyle):
+        try:
+            cat = gs.GraphicsStyleCategory
+            parent = cat.Parent
+            if parent is None or revit_desc.id_int(parent.Id) != int(BuiltInCategory.OST_Lines):
+                continue
+            name = (cat.Name or u"").strip(u"<>").lower()
+        except Exception:
+            continue
+        if name == u"thin lines":
+            return gs.Id
+        if best is None or name == u"medium lines":
+            best = gs.Id
+    return best
 
 
 def _valid_line(element_id):
@@ -209,13 +233,13 @@ def _valid_line(element_id):
     return value > 0
 
 
-def _line_style(data, row, col, style):
-    """The line the table is drawn with: the cell's own side line, else a
-    line of the cell next to it."""
-    sides = ("BorderLeftLineStyle", "BorderRightLineStyle", "BorderBottomLineStyle",
-             "BorderTopLineStyle")
-    cells = [style]
-    for c in (col + 1, col - 1):
+def _line_style(doc, data, row, col):
+    """The line the table is drawn with: a line of the cell next to it or
+    of the cell itself, else the model's Thin Lines."""
+    sides = ("BorderBottomLineStyle", "BorderTopLineStyle", "BorderLeftLineStyle",
+             "BorderRightLineStyle")
+    cells = []
+    for c in (col + 1, col, col - 1):
         try:
             cells.append(data.GetTableCellStyle(row, c))
         except Exception:
@@ -228,14 +252,35 @@ def _line_style(data, row, col, style):
                 continue
             if line is not None and _valid_line(line):
                 return line
-    return None
+    try:
+        return _thin_lines(doc)
+    except Exception:
+        return None
 
 
-def _block(data, top, bottom, col, text):
-    """Merge rows top..bottom of the column and put `text` in it. Returns a
-    note when the text could not be made vertical."""
+def _split_lines(doc, data, top, bottom, col):
+    """A line above and below an RCD block, so the sections are split
+    (user, 2026-12-20): on the block's first and last cells, before and
+    after merging. Returns a note when Revit refused it."""
+    line = _line_style(doc, data, top, col)
+    if line is None:
+        return u"no line style found for the split line"
+    errors = []
+    for row, sides in ((top, ("BorderTopLineStyle",)), (bottom, ("BorderBottomLineStyle",))):
+        try:
+            _set_border(data, row, col, sides, line)
+        except Exception as e:
+            errors.append(u"%s" % e)
+    return (u"split line refused: %s" % errors[0]) if errors else None
+
+
+def _block(doc, data, top, bottom, col, text):
+    """Merge rows top..bottom of the column and put `text` in it. Returns
+    notes of what Revit refused (vertical text, split line)."""
     from Autodesk.Revit.DB import TableMergedCell
     _unmerge(data, top, bottom, col)
+    notes = []
+    note = _split_lines(doc, data, top, bottom, col)
     if bottom > top:
         try:
             data.MergeCells(TableMergedCell(top, col, bottom, col))
@@ -254,8 +299,11 @@ def _block(data, top, bottom, col, text):
     try:
         _style(data, top, col)
     except Exception as e:
-        return u"text not made vertical (%s)" % e
-    return None
+        notes.append(u"text not made vertical (%s)" % e)
+    after = _split_lines(doc, data, top, top, col)      # the merged cell too
+    if note and after:
+        notes.append(note)
+    return notes
 
 
 def _rows(view, first, last):
@@ -276,10 +324,10 @@ def write_board(doc, board, iso):
     top = max(iso.last_slot, max([b.last for b in iso.blocks] or [0]))
     if incomer_col is not None and iso.isolator:
         first, last = _rows(view, 1, top)
-        note = _block(data, first, last, incomer_col, iso.isolator)
+        for note in _block(doc, data, first, last, incomer_col, iso.isolator):
+            if note not in notes:
+                notes.append(note)
         done.append(u"isolator")
-        if note:
-            notes.append(note)
     elif incomer_col is None:
         notes.append(u"no INCOMER column")
     if rcd_col is not None:
@@ -287,10 +335,10 @@ def write_board(doc, board, iso):
             if not b.text:
                 continue
             first, last = _rows(view, b.first, b.last)
-            note = _block(data, first, last, rcd_col, b.text)
+            for note in _block(doc, data, first, last, rcd_col, b.text):
+                if note not in notes:
+                    notes.append(note)
             done.append(u"RCD %s" % b.text)
-            if note and note not in notes:
-                notes.append(note)
     else:
         notes.append(u"no RCD column")
     doc.Regenerate()
