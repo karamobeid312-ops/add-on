@@ -186,8 +186,49 @@ def _style(data, row, col):
             options.BackgroundColor = True
     except Exception:
         pass
+    line = _line_style(data, row, col, style)
+    if line is not None:            # a line above and below the block, so
+        for side in ("BorderTopLineStyle", "BorderBottomLineStyle"):   # RCD
+            try:                    # sections are split (user, 2026-12-20)
+                setattr(style, side, line)
+                setattr(options, side, True)
+            except Exception:
+                pass
     style.SetCellStyleOverrideOptions(options)
     data.SetCellStyle(row, col, style)
+
+
+def _valid_line(element_id):
+    try:
+        value = element_id.IntegerValue
+    except Exception:
+        try:
+            value = element_id.Value
+        except Exception:
+            return False
+    return value > 0
+
+
+def _line_style(data, row, col, style):
+    """The line the table is drawn with: the cell's own side line, else a
+    line of the cell next to it."""
+    sides = ("BorderLeftLineStyle", "BorderRightLineStyle", "BorderBottomLineStyle",
+             "BorderTopLineStyle")
+    cells = [style]
+    for c in (col + 1, col - 1):
+        try:
+            cells.append(data.GetTableCellStyle(row, c))
+        except Exception:
+            pass
+    for cell in cells:
+        for side in sides:
+            try:
+                line = getattr(cell, side)
+            except Exception:
+                continue
+            if line is not None and _valid_line(line):
+                return line
+    return None
 
 
 def _block(data, top, bottom, col, text):
