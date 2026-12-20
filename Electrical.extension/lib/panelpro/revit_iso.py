@@ -1,0 +1,286 @@
+# -*- coding: utf-8 -*-
+"""Isolator + RCD cells written in each board's own panel schedule view
+(the instance, never the template): the INCOMER RATING column is merged
+over the whole circuit table and the BUSBAR SECTION / RCD column into one
+block per RCD section, with vertical text. Nothing is written to any
+parameter: only the cells of the schedule view change."""
+from __future__ import division
+
+from Autodesk.Revit.DB import SectionType, SubTransaction, Transaction
+
+from circuitdesc import revit_desc, revit_spares
+from panelpro import isolator, revit_pp
+
+VERTICAL = 900          # TextOrientation is degrees x 10
+
+
+class CellError(Exception):
+    """A step Revit refused, with the step's name."""
+
+
+# ---------------------------------------------------------------- reading
+
+def _slot_rows(view, slot):
+    try:
+        row, _ = revit_spares._cell(view, slot)
+        return row
+    except Exception:
+        return None
+
+
+def _main_text(board):
+    from vdrop import revit_vd
+    rating_name, _ = revit_vd.P_UPSTREAM
+    text = revit_pp._text(board, rating_name)
+    if not text:
+        text = revit_pp._text(board, "Incomer_Rating_A")
+    return text
+
+
+def slot_labels(last_slot, per_way):
+    """{slot: 'R1'} of a three phase board, {slot: '1'} of a single phase one."""
+    if per_way != 3:
+        return dict((s, u"%d" % s) for s in range(1, last_slot + 1))
+    return dict((s, u"%s%d" % (u"RYB"[(s - 1) % 3], (s - 1) // 3 + 1))
+                for s in range(1, last_slot + 1))
+
+
+def read(board, values):
+    """BoardIso of a board: its circuits' RCD sections (as PanelPro lays them
+    out) and its main breaker."""
+    element = board.element
+    per_way = revit_spares._per_way(element)
+    last_slot = revit_spares._max_slots(element)
+    main = _main_text(element)
+    try:
+        circuits = revit_desc.read(element, board.systems, [], values)
+        rows = []
+        for c in circuits:
+            try:
+                poles = max(c.ref.PolesNumber, 1)
+            except Exception:
+                poles = 1
+            rows.append((revit_pp.section(c), c.slot, poles, c.watts or 0.0))
+        block_list = isolator.blocks(rows, last_slot)
+        error = None if block_list else u"No circuits in the board"
+    except ValueError as e:
+        block_list, error = [], u"%s" % e
+    labels = slot_labels(max(last_slot, max([b.last for b in block_list] or [0])), per_way)
+    return isolator.BoardIso(board.key, board.name, main, per_way == 3, block_list,
+                             last_slot, labels, error)
+
+
+# ---------------------------------------------------------------- columns
+
+def _texts(view, data, kind):
+    r0, c0 = data.FirstRowNumber, data.FirstColumnNumber
+    out = []
+    for r in range(r0, data.LastRowNumber + 1):
+        row = []
+        for c in range(c0, data.LastColumnNumber + 1):
+            try:
+                row.append(view.GetCellText(kind, r, c) or u"")
+            except Exception:
+                row.append(u"")
+        out.append(row)
+    return out
+
+
+def _widths(data):
+    out = []
+    for c in range(data.FirstColumnNumber, data.LastColumnNumber + 1):
+        try:
+            out.append(float(data.GetColumnWidth(c)))
+        except Exception:
+            out.append(0.0)
+    return out
+
+
+def columns(view):
+    """(incomer column, RCD column) of the circuit table (body section),
+    found by their headings in the header or body section."""
+    table = view.GetTableData()
+    body = table.GetSectionData(SectionType.Body)
+    body_widths = _widths(body)
+    found = {}
+    for kind in (SectionType.Header, SectionType.Body):
+        try:
+            data = table.GetSectionData(kind)
+        except Exception:
+            continue
+        if data is None or data.NumberOfRows < 1:
+            continue
+        texts = _texts(view, data, kind)
+        widths = _widths(data)
+        for key, words in (("incomer", isolator.INCOMER_WORDS), ("rcd", isolator.RCD_WORDS)):
+            if key in found:
+                continue
+            at = isolator.find_column(texts, words)
+            if at is None:
+                continue
+            col = at[1]
+            if kind == SectionType.Body:
+                found[key] = col + data.FirstColumnNumber
+            else:
+                c = isolator.column_at(widths, col, body_widths)
+                if c is not None:
+                    found[key] = c + body.FirstColumnNumber
+    return found.get("incomer"), found.get("rcd")
+
+
+# ---------------------------------------------------------------- writing
+
+def _merged(data, row, col):
+    try:
+        m = data.GetMergedCell(row, col)
+        return m.Top, m.Left, m.Bottom, m.Right
+    except Exception:
+        return row, col, row, col
+
+
+def _unmerge(data, top, bottom, col):
+    """Split every merged cell touching rows top..bottom of the column."""
+    from Autodesk.Revit.DB import TableMergedCell
+    seen = set()
+    for r in range(top, bottom + 1):
+        t, l, b, rr = _merged(data, r, col)
+        if (t, l, b, rr) in seen or (t == b and l == rr):
+            continue
+        seen.add((t, l, b, rr))
+        for mr in range(t, b + 1):
+            for mc in range(l, rr + 1):
+                single = TableMergedCell(mr, mc, mr, mc)
+                try:
+                    data.SetMergedCell(mr, mc, single)
+                except Exception:
+                    data.MergeCells(single)
+    for r in range(top, bottom + 1):
+        t, l, b, rr = _merged(data, r, col)
+        if t != b or l != rr:
+            raise CellError(u"unmerge refused (rows %d-%d stay merged)" % (t, b))
+
+
+def _style(data, row, col):
+    """Vertical, centred text; a black (template) background made white."""
+    from Autodesk.Revit.DB import Color, TableCellStyle
+    style = TableCellStyle(data.GetTableCellStyle(row, col))
+    options = style.GetCellStyleOverrideOptions()
+    style.TextOrientation = VERTICAL
+    for name in ("TextOrientation",):
+        try:
+            setattr(options, name, True)
+        except Exception:
+            pass
+    try:
+        from Autodesk.Revit.DB import HorizontalAlignmentStyle, VerticalAlignmentStyle
+        style.FontHorizontalAlignment = HorizontalAlignmentStyle.Center
+        style.FontVerticalAlignment = VerticalAlignmentStyle.Middle
+        options.HorizontalAlignment = True
+        options.VerticalAlignment = True
+    except Exception:
+        pass
+    try:
+        bg = style.BackgroundColor
+        if bg is not None and bg.IsValid and bg.Red < 40 and bg.Green < 40 and bg.Blue < 40:
+            style.BackgroundColor = Color(255, 255, 255)
+            options.BackgroundColor = True
+    except Exception:
+        pass
+    style.SetCellStyleOverrideOptions(options)
+    data.SetCellStyle(row, col, style)
+
+
+def _block(data, top, bottom, col, text):
+    """Merge rows top..bottom of the column and put `text` in it. Returns a
+    note when the text could not be made vertical."""
+    from Autodesk.Revit.DB import TableMergedCell
+    _unmerge(data, top, bottom, col)
+    if bottom > top:
+        try:
+            data.MergeCells(TableMergedCell(top, col, bottom, col))
+        except Exception as e:
+            raise CellError(u"merge refused: %s" % e)
+        if _merged(data, top, col)[2] != bottom:
+            raise CellError(u"merge did not stay (rows %d-%d)" % (top, bottom))
+    try:
+        data.ClearCell(top, col)
+    except Exception:
+        pass
+    try:
+        data.SetCellText(top, col, text)
+    except Exception as e:
+        raise CellError(u"text refused: %s" % e)
+    try:
+        _style(data, top, col)
+    except Exception as e:
+        return u"text not made vertical (%s)" % e
+    return None
+
+
+def _rows(view, first, last):
+    rows = [r for r in (_slot_rows(view, s) for s in range(first, last + 1)) if r is not None]
+    if not rows:
+        raise CellError(u"slots %d-%d not found in the schedule" % (first, last))
+    return min(rows), max(rows)
+
+
+def write_board(doc, board, iso):
+    """Write one board's cells. Returns (text, state)."""
+    view = revit_spares.schedule_view(board.element)
+    incomer_col, rcd_col = columns(view)
+    if incomer_col is None and rcd_col is None:
+        raise CellError(u"no INCOMER / RCD column heading found in its schedule")
+    data = view.GetTableData().GetSectionData(SectionType.Body)
+    notes, done = [], []
+    top = max(iso.last_slot, max([b.last for b in iso.blocks] or [0]))
+    if incomer_col is not None and iso.isolator:
+        first, last = _rows(view, 1, top)
+        note = _block(data, first, last, incomer_col, iso.isolator)
+        done.append(u"isolator")
+        if note:
+            notes.append(note)
+    elif incomer_col is None:
+        notes.append(u"no INCOMER column")
+    if rcd_col is not None:
+        for b in iso.blocks:
+            if not b.text:
+                continue
+            first, last = _rows(view, b.first, b.last)
+            note = _block(data, first, last, rcd_col, b.text)
+            done.append(u"RCD %s" % b.text)
+            if note and note not in notes:
+                notes.append(note)
+    else:
+        notes.append(u"no RCD column")
+    doc.Regenerate()
+    text = u"Written: " + u", ".join(done)
+    if notes:
+        return text + u"  (" + u"; ".join(notes) + u")", isolator.WARN
+    return text, isolator.OK
+
+
+def write(doc, items):
+    """Write [(board, BoardIso)] in one undo step; a board Revit refuses is
+    left as it was. Returns [(panel, what, result, state)]."""
+    results = []
+    t = Transaction(doc, "PanelPro: isolator and RCD")
+    t.Start()
+    try:
+        for board, iso in items:
+            sub = SubTransaction(doc)
+            sub.Start()
+            try:
+                text, state = write_board(doc, board, iso)
+                sub.Commit()
+                iso.written = (text, state)
+                results.append((board.name, u"Isolator + RCD", text, state))
+            except Exception as error:
+                sub.RollBack()
+                iso.written = (u"Not written: %s" % error, isolator.BAD)
+                results.append((board.name, u"Isolator + RCD", u"Not written: %s" % error,
+                                isolator.BAD))
+        t.Commit()
+    except Exception:
+        t.RollBack()
+        raise
+    return results
