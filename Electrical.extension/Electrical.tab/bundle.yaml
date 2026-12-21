@@ -1,6 +1,12 @@
 layout:
-  - SLD
+  - Panel Schedules
+  - Power
+  - Mechanical
+  - Mirror Tower
   - Fire Alarm
-  - Voltage Drop
-  - Dimensions
+  - Lighting
   - Model Check
+  - Circuits
+  - Schedules
+  - LOD
+  - Estidama

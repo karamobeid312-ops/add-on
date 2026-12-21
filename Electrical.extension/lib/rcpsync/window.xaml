@@ -1,0 +1,224 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ceiling Sync" Width="1150" Height="720" MinWidth="880" MinHeight="480"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <!-- No event attributes and no x:Class: window_ui.py wires the events and
+       puts the shared theme in place of the THEME marker. -->
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="StatusChip">
+      <Border x:Name="chip" Style="{StaticResource Chip}">
+        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding state}" Value="ok">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="warn">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="bad">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="WriteBox">
+      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"
+                IsEnabled="{Binding can}"/>
+    </DataTemplate>
+    <Style x:Key="StepNumber" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="StepNumberText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,6,0,2"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="RCP" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}" TextAlignment="Right" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Ceiling Sync" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Move your ceiling fixtures onto the arch link's updated RCP, keeping circuits, wires and tags" Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource NoneBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <StackPanel>
+        <DockPanel>
+          <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..." Margin="8,0,0,0" Style="{StaticResource SmallButton}" ToolTip="Type map (arch family to yours), search radius, height and turn"/>
+          <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Read again" Style="{StaticResource SmallButton}" ToolTip="Read your fixtures and the link again"/>
+          <TextBlock DockPanel.Dock="Left" Text="Arch link" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+          <ComboBox x:Name="LinkCombo" DockPanel.Dock="Left" Width="300"/>
+          <TextBlock DockPanel.Dock="Left" Text="Level" Style="{StaticResource BarLabel}"/>
+          <ComboBox x:Name="LevelCombo" DockPanel.Dock="Left" Width="220"/>
+          <TextBlock/>
+        </DockPanel>
+        <WrapPanel x:Name="CatPanel" Margin="0,8,0,0"/>
+      </StackPanel>
+    </Border>
+
+    <Grid>
+      <TabControl x:Name="Steps" Padding="10">
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="MovesTabText" Text="Moves" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="MovesInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="TickAllButton" DockPanel.Dock="Left" Content="Tick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+              <Button x:Name="TickNoneButton" DockPanel.Dock="Left" Content="Untick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+              <Button x:Name="ShowMovesButton" DockPanel.Dock="Left" Content="Show in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0" ToolTip="Select and zoom to the fixtures of the rows picked (double-click a row does the same)"/>
+              <Button x:Name="MoveButton" DockPanel.Dock="Right" Content="Move ticked" Style="{StaticResource PrimaryButton}" ToolTip="Move the ticked fixtures onto their arch fixture (one undo)"/>
+              <TextBlock x:Name="MovesTotal" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0"/>
+            </DockPanel>
+            <DataGrid x:Name="MovesGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Do" Width="40" CellTemplate="{StaticResource WriteBox}"/>
+                <DataGridTextColumn Header="Level" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Category" Binding="{Binding category}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Your fixture" Binding="{Binding mine}" Width="3*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Arch fixture" Binding="{Binding theirs}" Width="3*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Move mm" Binding="{Binding move}" Width="70" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Height mm" Binding="{Binding height}" Width="75" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Turn" Binding="{Binding turn}" Width="50" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Hosted" Binding="{Binding hosted}" Width="55" IsReadOnly="True"/>
+                <DataGridTemplateColumn Header="Status" Width="3*" IsReadOnly="True" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="LonelyTabText" Text="Not matched" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="LonelyInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="ShowLonelyButton" DockPanel.Dock="Left" Content="Show yours in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0"/>
+              <TextBlock/>
+            </DockPanel>
+            <DataGrid x:Name="LonelyGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Whose" Binding="{Binding side}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Level" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Category" Binding="{Binding category}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Fixture" Binding="{Binding label}" Width="4*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Nearest match" Binding="{Binding nearest}" Width="2*" IsReadOnly="True"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock Text="Results" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="ResultInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="ShowResultButton" DockPanel.Dock="Left" Content="Show in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0"/>
+              <TextBlock/>
+            </DockPanel>
+            <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Level" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Fixture" Binding="{Binding mine}" Width="4*" IsReadOnly="True"/>
+                <DataGridTemplateColumn Header="Result" Width="4*" IsReadOnly="True" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+      </TabControl>
+
+      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
+        <Border Style="{StaticResource Card}" Margin="30,14" MaxWidth="1080">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done" Style="{StaticResource PrimaryButton}"/>
+              <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/><ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="Search radius (mm): how far a fixture may have moved" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="RadiusText" Width="100" HorizontalAlignment="Left"/>
+                <TextBlock Text="Leave alone when closer than (mm)" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <TextBox x:Name="ToleranceText" Width="100" HorizontalAlignment="Left"/>
+                <CheckBox x:Name="HeightCheck" Margin="0,10,0,0" Content="Take the arch height (unhosted fixtures)"/>
+                <CheckBox x:Name="TurnCheck" Margin="0,8,0,0" Content="Turn to match the arch fixture"/>
+                <TextBlock Text="Hosted fixtures (on a ceiling or face) only slide in plan; if the arch ceiling height changed they are flagged 'needs re-host'." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+              </StackPanel>
+              <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="Type map: which of your families each arch type stands for (guessed from the names; saved per model). '(any of same category)' pairs with any of your fixtures of its category; '(skip)' is not used." Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                <DataGrid x:Name="MapGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Single">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Arch category" Binding="{Binding category}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Arch family : type" Binding="{Binding arch}" Width="3*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Count" Binding="{Binding count}" Width="50" IsReadOnly="True"/>
+              </DataGrid.Columns>
+            </DataGrid>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

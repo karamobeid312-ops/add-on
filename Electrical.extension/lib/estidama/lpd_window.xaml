@@ -1,0 +1,294 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LPD Studio" Width="1180" Height="740" MinWidth="900" MinHeight="500"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <!-- No event attributes and no x:Class: lpd_ui.py wires the events and
+       puts the shared theme in place of the THEME marker. -->
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="StatusChip">
+      <Border x:Name="chip" Style="{StaticResource Chip}">
+        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding state}" Value="ok">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="warn">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="bad">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <Style x:Key="StepNumber" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="StepNumberText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,6,0,2"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="LPD" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}" TextAlignment="Right" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="LPD Studio" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Interior lighting power density, ASHRAE 90.1-2007 space-by-space (Estidama): rooms from the arch link, fittings from this model" Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+        <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export to Excel" Style="{StaticResource PrimaryButton}" Margin="4,0,4,0" ToolTip="Write the LPD workbook (office Interior_LPD layout)"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource NoneBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..." Margin="8,0,0,0" Style="{StaticResource SmallButton}" ToolTip="Watts per fitting, emergency fittings, room name rules, ASHRAE limits"/>
+        <Button x:Name="ExcludeButton" DockPanel.Dock="Right" Content="Exclude rooms..." Margin="8,0,0,0" Style="{StaticResource SmallButton}" ToolTip="Opens a window to tick the rooms to leave out (saved per project, nothing in Revit)"/>
+        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Read again" Style="{StaticResource SmallButton}" ToolTip="Read the rooms and the fittings again"/>
+        <TextBlock DockPanel.Dock="Left" Text="Arch link" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+        <ComboBox x:Name="LinkCombo" DockPanel.Dock="Left" Width="260"/>
+        <TextBlock DockPanel.Dock="Left" Text="W per fitting" Style="{StaticResource BarLabel}"/>
+        <TextBox x:Name="BarWattsText" DockPanel.Dock="Left" Width="50" ToolTip="Watts of every normal fitting: type and press Enter (or leave the box) to update"/>
+        <TextBlock DockPanel.Dock="Left" Text="Show" Style="{StaticResource BarLabel}"/>
+        <ComboBox x:Name="ShowCombo" DockPanel.Dock="Left" Width="140"/>
+        <TextBlock DockPanel.Dock="Left" Text="Search" Style="{StaticResource BarLabel}"/>
+        <TextBox x:Name="SearchText" DockPanel.Dock="Left" Width="140"/>
+        <TextBlock/>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <TabControl x:Name="Steps" Padding="10">
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="RoomsTabText" Text="Rooms" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock x:Name="RoomsInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="ShowRoomButton" DockPanel.Dock="Left" Content="Show fittings in Revit" Style="{StaticResource SmallButton}" Margin="0,0,6,0" ToolTip="Select the fittings counted in the rooms picked (double-click a row does the same)"/>
+              <Button x:Name="AutoTypeButton" DockPanel.Dock="Left" Content="Back to name rule" Style="{StaticResource SmallButton}" Margin="0,0,12,0" ToolTip="Forget the space type picked by hand for the rooms picked"/>
+              <TextBlock x:Name="RoomsTotal" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </DockPanel>
+            <DataGrid x:Name="RoomGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Level" Binding="{Binding level}" Width="1.4*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Room" Binding="{Binding number}" Width="70" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Name" Binding="{Binding name}" Width="2*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Area m2" Binding="{Binding area}" Width="62" IsReadOnly="True"/>
+                <DataGridTextColumn Header="x" Binding="{Binding mult}" Width="28" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Fittings" Binding="{Binding fittings}" Width="1.4*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Emerg." Binding="{Binding emergency}" Width="50" IsReadOnly="True"/>
+                <DataGridTextColumn Header="W" Binding="{Binding watts}" Width="52" IsReadOnly="True"/>
+                <DataGridTextColumn Header="W/m2" Binding="{Binding lpd}" Width="52" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Limit" Binding="{Binding limit}" Width="48" IsReadOnly="True"/>
+                <DataGridTemplateColumn Header="Status" Width="1.7*" IsReadOnly="True" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock Text="Typical floors" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Pick how floors are counted. All floors modelled: every level x1. Typical floors: give the typical level how many floors it stands for (x2 for 3rd + 5th) and set the floors it stands for to 0 if they are modelled too. Area and fittings are multiplied; saved per project."/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="AllOneButton" DockPanel.Dock="Left" Content="All floors modelled (all x1)" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+              <Button x:Name="ApplyFloorsButton" DockPanel.Dock="Right" Content="Apply" Style="{StaticResource PrimaryButton}"/>
+              <TextBlock x:Name="FloorsTotal" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0"/>
+            </DockPanel>
+            <DataGrid x:Name="FloorGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Single">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Level (arch link)" Binding="{Binding level}" Width="3*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Rooms counted" Binding="{Binding rooms}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Area m2" Binding="{Binding area}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Fittings" Binding="{Binding fittings}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Multiplier (type here)" Binding="{Binding mult, UpdateSourceTrigger=PropertyChanged}" Width="1.4*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="SummaryTabText" Text="Summary" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="4" Margin="0,0,-8,8">
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="AREA COUNTED m2" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiArea" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="WHOLE BUILDING W/m2" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiLpd" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="ALLOWANCE W/m2" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiAllowance" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="SPACE TYPES FAILING" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiFail" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Each space type's W/m2 against its ASHRAE 90.1-2007 limit; the whole building against the area-weighted allowance of its space types."/>
+            <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Space type" Binding="{Binding type}" Width="3*"/>
+                <DataGridTextColumn Header="Rooms" Binding="{Binding rooms}" Width="*"/>
+                <DataGridTextColumn Header="Area m2" Binding="{Binding area}" Width="*"/>
+                <DataGridTextColumn Header="Watts" Binding="{Binding watts}" Width="*"/>
+                <DataGridTextColumn Header="Limit W/m2" Binding="{Binding limit}" Width="*"/>
+                <DataGridTextColumn Header="Achieved W/m2" Binding="{Binding lpd}" Width="*"/>
+                <DataGridTemplateColumn Header="Result" Width="1.5*" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="4" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="ChecksTabText" Text="Checks" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Rooms that need a space type, rooms with no area, rooms above their limit and fittings that are in no room of the arch link (not counted)."/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="ShowCheckButton" DockPanel.Dock="Left" Content="Show fittings in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0"/>
+              <TextBlock/>
+            </DockPanel>
+            <DataGrid x:Name="CheckGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="What" Binding="{Binding what}" Width="2*"/>
+                <DataGridTextColumn Header="Level" Binding="{Binding level}" Width="*"/>
+                <DataGridTemplateColumn Header="Issue" Width="4*" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+      </TabControl>
+
+      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
+        <Border Style="{StaticResource Card}" Margin="24,12" MaxWidth="1120">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done" Style="{StaticResource PrimaryButton}"/>
+              <Button x:Name="SetupReset" DockPanel.Dock="Right" Content="Back to defaults" Style="{StaticResource SmallButton}" Margin="0,0,8,0"/>
+              <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/><ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="2*"/><ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="Project name (Excel title, this project)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="ProjectText"/>
+                                <CheckBox x:Name="UnlitCheck" Margin="0,10,0,0" Content="Leave out rooms with no fittings"/>
+                <TextBlock Text="Emergency / exit fittings (left out): words in the family or type name" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="EmWordsText" TextWrapping="Wrap" MinHeight="44"/>
+                <TextBlock Text="... and type marks starting with (then a number: S1, S15)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="EmMarksText"/>
+                <TextBlock Text="Watts by fitting code (type mark); others take the watts above" Style="{StaticResource FieldLabel}"/>
+                <DataGrid x:Name="CodeGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" Height="130" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Code" Binding="{Binding code}" Width="*"/>
+                    <DataGridTextColumn Header="W" Binding="{Binding watts}" Width="60"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+              <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="Room name rules, in order: the first type with one of its words in the room name wins. (excluded) leaves the room out. Words: comma separated; # = digits (ST# = ST01)." Style="{StaticResource FieldLabel}"/>
+                <DataGrid x:Name="RuleGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Space type" Binding="{Binding type}" Width="*"/>
+                    <DataGridTextColumn Header="Words in the room name" Binding="{Binding words}" Width="2*">
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+              <DockPanel Grid.Column="4">
+                <TextBlock DockPanel.Dock="Top" Text="Space types and limits (W/m2, ASHRAE 90.1-2007). Add rows for more types." Style="{StaticResource FieldLabel}"/>
+                <DataGrid x:Name="LimitGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Space type" Binding="{Binding type}" Width="2*"/>
+                    <DataGridTextColumn Header="W/m2" Binding="{Binding limit}" Width="*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

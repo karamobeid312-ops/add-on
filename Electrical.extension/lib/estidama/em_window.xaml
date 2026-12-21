@@ -1,0 +1,235 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EM Schedule" Width="1220" Height="760" MinWidth="920" MinHeight="500"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <!-- No event attributes and no x:Class: em_ui.py wires the events and
+       puts the shared theme in place of the THEME marker. -->
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="StatusChip">
+      <Border x:Name="chip" Style="{StaticResource Chip}">
+        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding state}" Value="ok">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="warn">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="bad">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <Style x:Key="StepNumber" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="StepNumberText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,6,0,2"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="EM" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}" TextAlignment="Right" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="EM Schedule" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Energy metering schedule (Estidama RE-R2, 90% metered) from the boards and circuits of this model: worked out each run, written to Excel only" Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+        <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="Export to Excel" Style="{StaticResource PrimaryButton}" Margin="4,0,4,0" ToolTip="Write the metering schedule (office EM schedule layout)"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource NoneBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..." Margin="8,0,0,0" Style="{StaticResource SmallButton}" ToolTip="Hours, 10 kW limit, 90% target, end uses, CT models"/>
+        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Read again" Style="{StaticResource SmallButton}" ToolTip="Read the boards and circuits again"/>
+        <TextBlock DockPanel.Dock="Left" Text="Rooms from" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+        <ComboBox x:Name="LinkCombo" DockPanel.Dock="Left" Width="300" ToolTip="The arch link whose rooms give each meter's location"/>
+        <TextBlock DockPanel.Dock="Left" Text="Show" Style="{StaticResource BarLabel}"/>
+        <ComboBox x:Name="ShowCombo" DockPanel.Dock="Left" Width="170"/>
+        <TextBlock DockPanel.Dock="Left" Text="Search" Style="{StaticResource BarLabel}"/>
+        <TextBox x:Name="SearchText" DockPanel.Dock="Left" Width="160"/>
+        <TextBlock/>
+      </DockPanel>
+    </Border>
+
+    <Grid>
+      <TabControl x:Name="Steps" Padding="10">
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="MetersTabText" Text="Meters" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="4" Margin="0,0,-8,8">
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="METERED" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiPercent" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="METERED kWh/yr" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiMetered" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="NON-METERED kWh/yr" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiNon" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Tile}">
+                <StackPanel>
+                  <TextBlock Text="EM CODES / CTs" Style="{StaticResource TileLabel}"/>
+                  <TextBlock x:Name="KpiMeters" Style="{StaticResource TileValue}"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+            <TextBlock x:Name="MetersInfo" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <Button x:Name="ShowRowButton" DockPanel.Dock="Left" Content="Show in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0" ToolTip="Select the boards / circuits of the rows picked (double-click a row does the same)"/>
+              <TextBlock x:Name="MetersTotal" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </DockPanel>
+            <DataGrid x:Name="MeterGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True" SelectionMode="Extended">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="EM code" Binding="{Binding code}" Width="62"/>
+                <DataGridTextColumn Header="Fed from" Binding="{Binding parent}" Width="1.4*"/>
+                <DataGridTextColumn Header="End use" Binding="{Binding use}" Width="1.3*"/>
+                <DataGridTextColumn Header="Board / load" Binding="{Binding name}" Width="1.8*"/>
+                <DataGridTemplateColumn Header="Method" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
+                <DataGridTextColumn Header="kW" Binding="{Binding kw}" Width="58"/>
+                <DataGridTextColumn Header="kWh/yr" Binding="{Binding kwh}" Width="78"/>
+                <DataGridTextColumn Header="Breaker" Binding="{Binding breaker}" Width="66"/>
+                <DataGridTextColumn Header="CT" Binding="{Binding ct}" Width="62"/>
+                <DataGridTextColumn Header="Model" Binding="{Binding model}" Width="1.6*"/>
+                <DataGridTextColumn Header="Location" Binding="{Binding location}" Width="1.4*"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+        <TabItem>
+          <TabItem.Header>
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource StepNumber}">
+                <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
+              </Border>
+              <TextBlock x:Name="ChecksTabText" Text="Checks" VerticalAlignment="Center"/>
+            </StackPanel>
+          </TabItem.Header>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Boards fed from two ways (counted once), names used twice, boards with no feeder, demand missing in Revit and CT models to confirm. Nothing is changed in Revit."/>
+            <DataGrid x:Name="CheckGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Board / load" Binding="{Binding what}" Width="*"/>
+                <DataGridTemplateColumn Header="Issue" Width="4*" CellTemplate="{StaticResource StatusChip}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </TabItem>
+      </TabControl>
+
+      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
+        <Border Style="{StaticResource Card}" Margin="24,12" MaxWidth="1120">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done" Style="{StaticResource PrimaryButton}"/>
+              <Button x:Name="SetupReset" DockPanel.Dock="Right" Content="Back to defaults" Style="{StaticResource SmallButton}" Margin="0,0,8,0"/>
+              <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/><ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="2*"/><ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="Project name (Excel title, this project)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="ProjectText"/>
+                <TextBlock Text="Operating hours: h/day, days/week, weeks/year" Style="{StaticResource FieldLabel}"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBox x:Name="HoursText" Width="50" Margin="0,0,6,0"/>
+                  <TextBox x:Name="DaysText" Width="50" Margin="0,0,6,0"/>
+                  <TextBox x:Name="WeeksText" Width="50"/>
+                </StackPanel>
+                <TextBlock Text="Metered from (kW, whole board)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="LimitText" Width="80" HorizontalAlignment="Left"/>
+                <TextBlock Text="Target metered (%)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="TargetText" Width="80" HorizontalAlignment="Left"/>
+                <TextBlock Text="Leave out loads / boards named (standby, PFC...)" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="LeaveText" TextWrapping="Wrap" MinHeight="44"/>
+                <TextBlock Text="Board splits use the load types and D.F of PanelPro's Setup (LTG = LIGHTING, AC = AIR CONDITIONING, others POWER)." Style="{StaticResource FieldLabel}"/>
+              </StackPanel>
+              <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="End use of loads fed straight from main / sub-main boards, from words in their load name, family or type (first rule wins; else from their load type)." Style="{StaticResource FieldLabel}"/>
+                <DataGrid x:Name="UseGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="End use" Binding="{Binding use}" Width="*"/>
+                    <DataGridTextColumn Header="Words" Binding="{Binding words}" Width="2*">
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+              <DockPanel Grid.Column="4">
+                <TextBlock DockPanel.Dock="Top" Text="CT models by CT size (A). Other sizes: TBC - confirm with supplier." Style="{StaticResource FieldLabel}"/>
+                <DataGrid x:Name="CtGrid" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" GridLinesVisibility="Horizontal" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="CT A" Binding="{Binding amps}" Width="60"/>
+                    <DataGridTextColumn Header="Model No." Binding="{Binding model}" Width="*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>
