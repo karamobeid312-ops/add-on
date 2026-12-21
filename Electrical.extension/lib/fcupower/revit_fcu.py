@@ -341,35 +341,97 @@ STOREY_SLACK = 0.05 / FEET       # a storey runs from 5 cm under its level to 5 
 NEAR = 3.0 / FEET               # how far the linked FCU may be from the socket (plan)
 
 
+def _links(doc, depth=0):
+    """(link document, transform to this model, name) of the loaded links
+    and the links loaded inside them."""
+    out = []
+    for link in FilteredElementCollector(doc).OfClass(RevitLinkInstance):
+        try:
+            link_doc = link.GetLinkDocument()
+            to_host = link.GetTotalTransform()
+        except Exception:
+            continue
+        if link_doc is None:
+            continue
+        out.append((link_doc, to_host, link_doc.Title))
+        if depth < 2:
+            for inner_doc, inner, name in _links(link_doc, depth + 1):
+                out.append((inner_doc, to_host.Multiply(inner), name))
+    return out
+
+
+def _type_name(element):
+    try:
+        return element.Symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString() or u""
+    except Exception:
+        return u""
+
+
+def _unit_texts(element):
+    """The texts a linked FCU's tag may be in: Comments, Mark, its other
+    text parameters, then its type's (Type Mark, Type Comments...)."""
+    out = []
+    for text in (comments(element), _bip_text(element, "ALL_MODEL_MARK").strip()):
+        if text and text not in out:
+            out.append(text)
+    found = {}
+    _texts_of(element, u"", found)
+    try:
+        _texts_of(element.Symbol, u"", found)
+    except Exception:
+        pass
+    for text in found.values():
+        if text not in out and len(text) <= 40:
+            out.append(text)
+    return out
+
+
 class LinkedFcus(object):
-    """The FCUs (mechanical equipment with Comments) of the loaded links,
-    in this model's coordinates; each socket takes the nearest one on its
-    floor."""
+    """The FCUs (mechanical equipment) of the loaded links, nested links
+    too, in this model's coordinates; each socket takes the nearest one on
+    its floor. A unit's tag is the first of its texts (Comments, Mark, any
+    text parameter, its type's) that is a schedule tag, else its Comments."""
 
     def __init__(self, doc):
         from Autodesk.Revit.DB import BuiltInCategory, Level
-        self.units = []                 # (x, y, z, comments)
-        for link in FilteredElementCollector(doc).OfClass(RevitLinkInstance):
-            try:
-                link_doc = link.GetLinkDocument()
-                to_host = link.GetTotalTransform()
-            except Exception:
-                continue
-            if link_doc is None:
-                continue
+        self.units = []                 # (x, y, z, tag), the list the window holds
+        self.texts = []                 # [candidate tags] per unit, Comments first
+        self.names = []                 # 'Family : Type (link)' per unit, for the reasons
+        self.keys = set()               # tag keys of the schedule
+        seen = set()
+        for link_doc, to_host, link_name in _links(doc):
             for element in FilteredElementCollector(link_doc) \
                     .OfCategory(BuiltInCategory.OST_MechanicalEquipment) \
                     .WhereElementIsNotElementType():
-                tag = comments(element)
-                point = _location(element) if tag else None
-                if point is not None:
-                    p = to_host.OfPoint(point)
-                    self.units.append((p.X, p.Y, p.Z, tag))
-        # units by plan cell of NEAR: a socket only looks at the 9 cells around it
+                point = _location(element)
+                if point is None:
+                    continue
+                p = to_host.OfPoint(point)
+                spot = (round(p.X, 2), round(p.Y, 2), round(p.Z, 2))
+                if spot in seen:        # the same link loaded twice in one place
+                    continue
+                seen.add(spot)
+                self.texts.append(_unit_texts(element))
+                self.names.append(u"%s : %s (%s)" % (family_name(element), _type_name(element), link_name))
+                self.units.append((p.X, p.Y, p.Z, self.texts[-1][0] if self.texts[-1] else u""))
         self.cells = {}
         for i, (x, y, z, tag) in enumerate(self.units):
             self.cells.setdefault((int(x // NEAR), int(y // NEAR)), []).append(i)
         self.levels = sorted(l.ProjectElevation for l in FilteredElementCollector(doc).OfClass(Level))
+
+    def set_keys(self, keys):
+        """Re-pick each unit's tag for the schedule tag keys given."""
+        from fcupower.match import tag_key
+        self.keys = set(k for k in keys if k)
+        tags = []
+        for (x, y, z, _), texts in zip(self.units, self.texts):
+            tag = next((t for t in texts if tag_key(t) in self.keys), texts[0] if texts else u"")
+            tags.append((x, y, z, tag))
+        self.units[:] = tags
+
+    def in_schedule(self, index):
+        from fcupower.match import tag_key
+        return tag_key(self.units[index][3]) in self.keys
 
     def _storey(self, element):
         """(floor, top) of the storey the socket is in, by its height, not
@@ -396,14 +458,18 @@ class LinkedFcus(object):
                 for i in self.cells.get((cx + dx, cy + dy), ())]
         for i in near:
             x, y, z, tag = self.units[i]
+            if not tag:
+                continue
             if floor is not None and not (floor - STOREY_SLACK <= z < top - STOREY_SLACK):
                 continue
             d = ((x - point.X) ** 2 + (y - point.Y) ** 2) ** 0.5
-            if d <= NEAR and (best is None or d < best[0]):
-                best = (d, tag, i)
+            # a unit in the schedule wins over a nearer one that is not
+            rank = (0 if self.in_schedule(i) else 1, d)
+            if d <= NEAR and (best is None or rank < best[0]):
+                best = (rank, tag, i)
         if best is None:
             return u"", None, None
-        return best[1], best[0] * FEET, best[2]
+        return best[1], best[0][1] * FEET, best[2]
 
 
 class _Lazy(object):
@@ -426,6 +492,18 @@ class _Lazy(object):
     def __bool__(self):
         return True
     __nonzero__ = __bool__
+
+
+def relink(fcus, elements, linked):
+    """Each socket's nearest linked FCU again (after the schedule changed)."""
+    for fcu in fcus:
+        element = elements.get(fcu.key)
+        if element is None:
+            continue
+        tag, distance, unit = linked.nearest(element)
+        fcu.texts[LINKED_TAG] = tag
+        fcu.linked_distance = distance
+        fcu.linked_unit = unit
 
 
 def read_fcus(doc, fams, models, rooms_cache, elements, progress=None, linked=None, span=None):

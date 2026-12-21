@@ -200,7 +200,7 @@ LINKED_TAG = u"Linked FCU Comments"
 
 
 def use_tag_parameter(fcus, name):
-    NO_TAG[0] = (u"No linked FCU with Comments within 3 m on this floor"
+    NO_TAG[0] = (u"No linked FCU with a schedule tag within 3 m on this floor"
                  if name == LINKED_TAG else u"No tag in %s" % name)
     for fcu in fcus:
         if fcu.texts:

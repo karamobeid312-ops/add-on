@@ -25,10 +25,13 @@ NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "WriteButton",
          "WireTypeCombo", "WireTagCombo", "CircuitButton", "CircuitInfo", "SetupButton",
          "SetupPanel", "SetupDone", "MissingGrid", "CircuitGrid", "PowerTabText",
          "MissingTabText", "CircuitTabText", "Steps", "TickAllButton", "TickNoneButton",
-         "TickSelectedButton", "UntickSelectedButton")
+         "TickSelectedButton", "UntickSelectedButton",
+         "MissingShow", "MissingSearch")
 TEXT_COLUMNS = ("key", "tag", "room", "space", "where", "now", "new", "status", "state")
 NONE_CHOICE = u"(none)"
 ALL_FLOORS = u"All floors"
+MISSING_SHOW = (u"Linked FCUs with no socket", u"All linked FCUs on this floor (and why)",
+                u"Schedule tags not found in the link")
 SHOW = ((u"all", u"All FCUs"), (u"write", u"To write"), (u"check", u"Check (amber)"),
         (u"bad", u"Problems (red)"), (u"same", u"Already set"),
         (u"unused", u"Schedule rows not in the model"))
@@ -183,6 +186,11 @@ class FcuWindow(object):
         self.TickAllButton.Click += lambda s, e: self._tick_circuits(True)
         self.TickNoneButton.Click += lambda s, e: self._tick_circuits(False)
         self.SetupButton.Click += lambda s, e: self._setup(True)
+        for text in MISSING_SHOW:
+            self.MissingShow.Items.Add(text)
+        self.MissingShow.SelectedIndex = 0
+        self.MissingShow.SelectionChanged += lambda s, e: self._fill_missing_grid()
+        self.MissingSearch.TextChanged += lambda s, e: self._fill_missing_grid()
         self.SetupDone.Click += lambda s, e: self._setup(False)
 
     def _setup(self, show):
@@ -335,6 +343,12 @@ class FcuWindow(object):
 
     def refresh(self, reread=True):
         """Read the FCUs (rooms are cached) and match them again."""
+        rows = self.schedule_rows()
+        keys = set(m.tag_key(r.tag) for r in rows)
+        keys_changed = keys != getattr(self, "_keys", None)
+        self._keys = keys
+        if "schedule_keys" in self.revit:
+            self.revit["schedule_keys"](keys)   # the linked FCUs' tags for this schedule
         if reread:
             fams = [f for f in self.families if f.name in self.ticked_families]
             total = sum(len(f.elements) for f in fams)
@@ -344,7 +358,8 @@ class FcuWindow(object):
             def progress(done, count):
                 self._status(u"Finding the room of each FCU... %d / %d" % (done, count), "")
             self.fcus = self.revit["read"](fams, progress, self._floor_range())
-        rows = self.schedule_rows()
+        elif keys_changed and "relink" in self.revit:
+            self.revit["relink"](self.fcus)
         self._fill_tag_params(rows)
         self.unused = m.match(self.fcus, rows)
         linked = m.NO_TAG[0].startswith(u"No linked")
@@ -558,18 +573,60 @@ class FcuWindow(object):
             self.circuit_ticked -= keys
         self._fill_circuit_info()
 
-    def _fill_missing(self, grid=True):
+    def _on_floor(self, index):
         span = self._floor_range()
-        self.missing = [i for i in self.all_missing
-                        if span is None or span[0] <= self.units[i][2] < span[1]]
+        return span is None or span[0] <= self.units[index][2] < span[1]
+
+    def _fill_missing(self, grid=True):
+        self.missing = [i for i in self.all_missing if self._on_floor(i)]
         self.AddButton.Content = u"Add missing sockets (%d)" % len(self.missing)
         self.AddButton.IsEnabled = bool(self.missing)
         self.MissingTabText.Text = u"Missing sockets (%d)" % len(self.missing)
-        self.MissingGrid.ItemsSource = self._table(
-            [(self._missing_values(i), False, False) for i in self.missing]).DefaultView
+        self._fill_missing_grid()
         self._fill_circuit_info()
         if grid:
             self._fill_grid()
+
+    def _fill_missing_grid(self):
+        show = max(self.MissingShow.SelectedIndex, 0)
+        search = (self.MissingSearch.Text or u"").strip()
+        if show == 0:
+            items = [self._missing_values(i) for i in self.missing]
+        elif show == 1:
+            items = [self._unit_values(i) for i in range(len(self.units)) if self._on_floor(i)]
+            order = {m.BAD: 0, m.WARN: 1, m.OK: 2}
+            items.sort(key=lambda v: (order.get(v["state"], 3), m.tokens(v["tag"])))
+        else:
+            found_keys = set(m.tag_key(u[3]) for u in self.units)
+            items = [{"tag": r.tag, "space": r.room, "new": m.watts_text(r.watts),
+                      "status": u"No FCU in the mechanical link has this tag (%s)" % r.where,
+                      "state": m.BAD}
+                     for r in self.schedule_rows() if m.tag_key(r.tag) not in found_keys]
+            items.sort(key=lambda v: m.tokens(v["tag"]))
+        items = [(v, False, False) for v in items if found(v, search)]
+        self.MissingGrid.ItemsSource = self._table(items).DefaultView
+
+    def _unit_values(self, index):
+        """A linked FCU of the floor and why it is or isn't listed."""
+        linked = self.revit.get("linked")
+        tag = self.units[index][3]
+        texts = linked.texts[index] if linked is not None else []
+        name = linked.names[index] if linked is not None else u""
+        rows = self.by_tag.get(m.tag_key(tag), [])
+        socket = next((f for f in self.fcus if f.linked_unit == index), None)
+        if not texts:
+            status, state = u"No Comments or Mark: %s" % name, m.BAD
+        elif not rows:
+            status, state = u"Not in the schedule (its texts: %s) %s" % (
+                u", ".join(texts[:3]), name), m.BAD
+        elif socket is not None:
+            status, state = u"Has a socket %.1f m away" % (socket.linked_distance or 0), m.OK
+        else:
+            status, state = u"No socket within 3 m: listed to add", m.WARN
+        return {"key": u"unit:%d" % index, "tag": tag or u"(no tag)",
+                "space": u", ".join(sorted(set(r.room for r in rows if r.room))),
+                "new": m.watts_text(next((r.watts for r in rows if r.watts is not None), None)),
+                "status": status, "state": state}
 
     def _missing_values(self, index):
         tag = self.units[index][3]

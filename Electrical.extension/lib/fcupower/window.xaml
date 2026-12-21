@@ -118,8 +118,14 @@
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
-                       Text="FCUs of the mechanical link on this floor that are in the schedule and have no socket within 3 m. Each gets a socket on the slab underside above it."/>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <TextBlock Text="Show" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <ComboBox x:Name="MissingShow" Width="300"
+                        ToolTip="Use 'All linked FCUs' to see why an FCU of the link is not listed"/>
+              <TextBlock Text="Search" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,6,0"/>
+              <TextBox x:Name="MissingSearch" Width="200" VerticalContentAlignment="Center"/>
+              <TextBlock/>
+            </DockPanel>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
               <Button x:Name="AddButton" DockPanel.Dock="Right" Content="Add missing sockets"
                       Style="{StaticResource PrimaryButton}"
