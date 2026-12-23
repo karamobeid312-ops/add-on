@@ -356,6 +356,7 @@ def write_board(doc, board, iso):
     incomer_col, rcd_col = columns(view)
     if incomer_col is None and rcd_col is None:
         raise CellError(u"no INCOMER / RCD column heading found in its schedule")
+    locked = revit_spares._unlock(view, board.element)   # locked slots block edits
     data = view.GetTableData().GetSectionData(SectionType.Body)
     notes, done = [], []
     top = max(iso.last_slot, max([b.last for b in iso.blocks] or [0]))
@@ -378,6 +379,7 @@ def write_board(doc, board, iso):
             done.append(u"RCD %s" % b.text)
     else:
         notes.append(u"no RCD column")
+    revit_spares._relock(view, board.element, locked)
     doc.Regenerate()
     text = u"Written: " + u", ".join(done)
     if notes:

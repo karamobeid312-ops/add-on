@@ -164,6 +164,36 @@ def _move(view, item, slot, to_slot):
     view.MoveSlotTo(row, col, to_row, to_col)
 
 
+def _unlock(view, board):
+    """Unlock every locked slot of the board (Revit won't move or remove a
+    locked one: user, 2026-12-23). Returns the ids of the circuits that were
+    locked, to lock them again where they end up."""
+    locked = set()
+    for slot in range(1, max(_max_slots(board), _top_slot(board)) + 1):
+        try:
+            row, col = _cell(view, slot)
+            if not view.IsSlotLocked(row, col):
+                continue
+            circuit = view.GetCircuitByCell(row, col)
+            view.SetLockSlot(row, col, False)
+            if circuit is not None and _kind(circuit) == CIRCUIT:
+                locked.add(revit_desc.id_int(circuit.Id))
+        except Exception:
+            continue
+    return locked
+
+
+def _relock(view, board, locked):
+    for system in board_systems(board):
+        if revit_desc.id_int(system.Id) not in locked:
+            continue
+        try:
+            row, col = _cell(view, system.StartSlot)
+            view.SetLockSlot(row, col, True)
+        except Exception:
+            continue
+
+
 def _set_max_slots(board, slots):
     p = board.get_Parameter(BuiltInParameter.RBS_ELEC_MAX_POLE_BREAKERS)
     if p is not None and not p.IsReadOnly and p.AsInteger() != slots:
@@ -181,6 +211,7 @@ def apply(board_plan, spare_amps):
         raise RuntimeError(u"needs %d ways, more than 42: split the board "
                            u"(left as it was)" % board_plan.ways)
     view = schedule_view(board)
+    locked = _unlock(view, board)
     for system in board_systems(board):
         kind = _kind(system)
         if kind in (SPARE, SPACE):
@@ -234,6 +265,7 @@ def apply(board_plan, spare_amps):
         row, col = _cell(view, slot)
         if view.GetCircuitByCell(row, col) is None:
             view.AddSpace(row, col)
+    _relock(view, board, locked)
     for section, text in board_plan.rcds.items():
         if not getattr(board_plan, "write_rcd", True):
             break
