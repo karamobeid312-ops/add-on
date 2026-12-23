@@ -77,8 +77,14 @@ def plan(board, info, rcd=True, balance=True):
             items.append(Item(key, start, poles, section, load, system.CircuitNumber))
     rcds = dict((s, revit_desc.text_of(board.LookupParameter(P_SECTION % s)))
                 for s in (SECTION_100MA, SECTION_30MA))
-    return BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
+    made = BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
                      _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=balance)
+    if made.too_big and balance:        # balancing leaves gaps: pack in order
+        packed = BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
+                           _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=False)
+        if packed.ways < made.ways:
+            made = packed
+    return made
 
 
 # ---------------------------------------------------------------- schedule
@@ -167,6 +173,9 @@ def apply(board_plan, spare_amps):
     set, spares (`spare_amps` {section: A}) and spaces added, and the RCD
     of each section written to Section1/2_Protection."""
     board, doc = board_plan.ref, board_plan.ref.Document
+    if board_plan.too_big:              # never more than 42 ways (user)
+        raise RuntimeError(u"needs %d ways, more than 42: split the board "
+                           u"(left as it was)" % board_plan.ways)
     view = schedule_view(board)
     for system in board_systems(board):
         kind = _kind(system)

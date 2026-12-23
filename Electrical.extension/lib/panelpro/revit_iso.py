@@ -54,6 +54,8 @@ def _layout(board, circuits, boxes):
                 for c in circuits)
     plan = revit_spares.plan(board.element, info, rcd=True,
                              balance=bool((boxes or {}).get("balance", True)))
+    if plan.too_big:
+        raise ValueError(u"needs %d ways, more than 42: split the board" % plan.ways)
     rows = [(i.section, plan.targets[i.key], i.poles, i.load_va) for i in plan.items]
     for section, slots in plan.spare_slots.items():
         rows += [(section, s, 1, 0.0) for s in slots]
@@ -97,7 +99,7 @@ def read(board, values, boxes=None):
             block_list = isolator.blocks(rows, last_slot)
             error = None
         except Exception as e:
-            block_list, error = [], u"Sections mixed and no layout possible: %s" % e
+            block_list, error = [], u"Sections mixed, not laid out: %s" % e
     labels = slot_labels(max(last_slot, max([b.last for b in block_list] or [0])), per_way)
     iso = isolator.BoardIso(board.key, board.name, main, per_way == 3, block_list,
                             last_slot, labels, error)
