@@ -3,7 +3,8 @@
 
 Left: the panels, ticked for every tab. Tabs: 1 Fill (boxes of what to
 write + a preview of the panel clicked), 2 Sizing (the feeder of each
-ticked panel), 3 Results. Setup (over the tabs): D.F of each load type and
+ticked panel), 3 Isolator + RCD (merged cells of the panel schedules),
+4 Results. Setup (over the tabs): D.F of each load type and
 how rooms are written. Works with IronPython 2.7 and CPython 3: XAML loaded
 with XamlReader, events wired here, grids fed with System.Data.DataTable.
 The Revit side comes in as callbacks from panelpro.command.
@@ -14,7 +15,7 @@ import os
 
 import elecui as ui
 from circuitdesc import describe
-from panelpro import feeder, fill, loadtypes
+from panelpro import feeder, fill, isolator, loadtypes
 
 XAML_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window.xaml")
 TITLE = "PanelPro"
@@ -24,9 +25,10 @@ NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "
          "NameBox", "LoadsBox", "DfBox", "WiringBox", "LayoutBox", "RcdBox", "BalanceBox",
          "PreviewTitle", "BoardText", "PreviewGrid", "SizeButton", "SizeInfo", "SizeGrid",
          "ResultGrid", "ResultsTabText", "SetupPanel", "SetupDone", "SetupReset",
-         "StyleCombo", "UpperBox", "HostBox", "TypeGrid", "RingText")
+         "StyleCombo", "UpperBox", "HostBox", "TypeGrid", "RingText", "IsoButton", "IsoInfo",
+         "IsoGrid")
 ALL_FLOORS = u"All floors"
-FILL_TAB, SIZE_TAB, RESULTS_TAB = 0, 1, 2
+FILL_TAB, SIZE_TAB, ISO_TAB, RESULTS_TAB = 0, 1, 2, 3
 STYLE_TEXT = {
     describe.NUMBER_NAME: u"Number + name   (012 PUMP ROOM)",
     describe.NAME: u"Name only   (PUMP ROOM)",
@@ -73,6 +75,7 @@ class PanelProWindow(object):
       write_fill([(board, circuits, plan)]) -> [(panel, what, result, state)]
       feeder(board, locked) -> FeederRow
       write_feeders([FeederRow]) -> [(panel, what, result, state)]
+      iso(board) -> isolator.BoardIso; write_iso([(board, BoardIso)]) -> [results]
       boxes, save_boxes(boxes), types, save_types(types), values, save_values(values),
       locks, save_locks(names)
     """
@@ -88,6 +91,8 @@ class PanelProWindow(object):
         self.locks = set(revit.get("locks") or ())
         self.current = None             # board key in the preview
         self.rows = []                  # FeederRow of the Sizing tab
+        self.isos = {}                  # board key -> BoardIso of the Isolator tab
+        self.iso_table = None
         self.results = []
         self.panel_table = self.size_table = self.type_table = None
         self._tab = FILL_TAB
@@ -121,6 +126,7 @@ class PanelProWindow(object):
             box.Click += self.on_box
         self.FillButton.Click += self.on_fill
         self.SizeButton.Click += self.on_size
+        self.IsoButton.Click += self.on_iso
         self.Steps.SelectionChanged += self.on_tab
 
     def _box_controls(self):
@@ -199,8 +205,13 @@ class PanelProWindow(object):
         else:
             self.ticked.discard(key)
         self._counts()
+        self._refresh_tab()
+
+    def _refresh_tab(self):
         if self._tab == SIZE_TAB:
             self._fill_sizes()
+        elif self._tab == ISO_TAB:
+            self._fill_isos()
 
     def on_all(self, sender, args):
         if self._quiet:
@@ -212,8 +223,7 @@ class PanelProWindow(object):
             else:
                 self.ticked.discard(b.key)
         self._fill_panels()
-        if self._tab == SIZE_TAB:
-            self._fill_sizes()
+        self._refresh_tab()
 
     def on_panel_selected(self, sender, args):
         item = self.PanelGrid.SelectedItem
@@ -318,8 +328,7 @@ class PanelProWindow(object):
         if index == self._tab:
             return              # a grid inside the tab changed its selection
         self._tab = index
-        if index == SIZE_TAB:
-            self._fill_sizes()
+        self._refresh_tab()
 
     def _fill_sizes(self):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
@@ -411,6 +420,92 @@ class PanelProWindow(object):
             self.locks |= manual
             self.revit["save_locks"](self.locks)
         self._fill_sizes()
+
+    # ------------------------------------------------------------ isolator + RCD
+
+    def _fill_isos(self):
+        boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
+        self._status(u"Reading %d panel%s..." % (len(boards), u"" if len(boards) == 1 else u"s"), "")
+        for board in boards:
+            if board.key in self.isos and self.isos[board.key].edited:
+                continue            # keep the hand edits
+            try:
+                self.isos[board.key] = self.revit["iso"](board, self.values, self.boxes)
+            except Exception as error:
+                self.isos[board.key] = isolator.BoardIso(board.key, board.name, u"", True, [], 0,
+                                                         error=u"Not read: %s" % error)
+        self._show_isos()
+
+    def _shown_isos(self):
+        return [self.isos[k] for k in sorted(self.ticked, key=lambda k: self.by_key[k].name)
+                if k in self.isos]
+
+    def _show_isos(self):
+        rows = []
+        for iso in self._shown_isos():
+            status, state = iso.status()
+            b1, b2 = iso.block(0), iso.block(1)
+            rows.append({"key": u"%d" % iso.key, "panel": iso.panel, "main": iso.main_text,
+                         "isolator": iso.isolator,
+                         "rows1": (u"%s: %s" % (b1.name, b1.slots_text(iso.labels))) if b1 else u"",
+                         "rcd1": b1.text if b1 else u"",
+                         "rows2": (u"%s: %s" % (b2.name, b2.slots_text(iso.labels))) if b2 else u"",
+                         "rcd2": b2.text if b2 else u"",
+                         "status": status, "state": state})
+        table = _table(("key", "panel", "main", "isolator", "rows1", "rcd1", "rows2", "rcd2",
+                        "status", "state"), rows)
+        table.ColumnChanged += self.on_iso_cell
+        self.iso_table = table
+        self.IsoGrid.ItemsSource = table.DefaultView
+        isos = self._shown_isos()
+        todo = sum(1 for i in isos if i.can)
+        self.IsoInfo.Text = u"%d panel%s, %d ready" % (len(isos), u"" if len(isos) == 1 else u"s",
+                                                       todo)
+        self._status(u"Isolator + RCD: %d panel%s ready." % (todo, u"" if todo == 1 else u"s")
+                     if isos else u"Tick the panels on the left.", "ok" if todo else "warn")
+
+    def on_iso_cell(self, sender, args):
+        name = args.Column.ColumnName
+        if name not in ("isolator", "rcd1", "rcd2"):
+            return
+        iso = self.isos.get(int(u"%s" % args.Row["key"]))
+        if iso is not None:
+            iso.set_text(name, u"%s" % args.ProposedValue)
+
+    def on_iso(self, sender, args):
+        try:
+            self.IsoGrid.CommitEdit()
+            self.IsoGrid.CommitEdit()
+        except Exception:
+            pass
+        todo = [(self.by_key[i.key], i) for i in self._shown_isos() if i.can]
+        if not todo:
+            self._alert(u"Nothing to write: tick the panels and check their status.")
+            return
+        text = u"Merge and fill the isolator and RCD cells in the schedules of %d panel%s?" % (
+            len(todo), u"" if len(todo) == 1 else u"s")
+        laid = [i for _, i in todo if getattr(i, "layout", None) is not None]
+        if laid:
+            text += (u"\n\nLighting/FCU and power circuits are mixed in %s, so %s laid out "
+                     u"in RCD sections first, as Fill > Spares + spaces + RCD does (%s)." % (
+                         u", ".join(i.panel for i in laid),
+                         u"it is" if len(laid) == 1 else u"they are",
+                         u", ".join(u"%s: %d circuits move" % (i.panel, len(i.layout.moved))
+                                    for i in laid)))
+        if not self._ask(text + u"\n\nOne undo step in Revit."):
+            return
+        self._status(u"Writing...", "")
+        try:
+            results = self.revit["write_iso"](todo)
+        except Exception as error:
+            self._alert(u"Nothing was written:\n%s" % error)
+            return
+        self._add_results(results)
+        bad = sum(1 for r in results if r[3] == "bad")
+        self._show_isos()
+        self._status(u"Isolator + RCD written on %d panel%s%s." % (
+            len(todo) - bad, u"" if len(todo) - bad == 1 else u"s",
+            u", %d failed: see Results" % bad if bad else u""), "bad" if bad else "ok")
 
     # ------------------------------------------------------------ results
 

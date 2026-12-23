@@ -72,12 +72,14 @@ class BoardPlan(object):
     what its Section1/2_Protection say now."""
 
     def __init__(self, ref, panel, items, spares, spaces, max_slots, per_way=3, rcds=None,
-                 rcd=True, balance=True):
+                 rcd=True, balance=True, spare_cut=None):
         self.ref = ref
         # rcd False: one section, Section1/2_Protection left as they are;
         # balance False: circuits kept in their order on a three phase board too
         self.write_rcd = rcd
         self.balance = balance
+        # spares taken off each section so the board fits 42 ways (user, 2026-12-23)
+        self.spare_cut = dict(spare_cut or {})
         if not rcd:
             for item in items:
                 item.section = SECTION_30MA
@@ -132,11 +134,16 @@ class BoardPlan(object):
             used.update(range(start, start + item.poles))
             slot = self._first_free(used, slot)
         spares = []
-        for _ in range(spares_needed(len(members))):
+        for _ in range(self._spares_for(members)):
             slot = self._first_free(used, slot)
             spares.append(slot)
             used.add(slot)
         return spares
+
+    def _spares_for(self, members):
+        wanted = spares_needed(len(members))
+        cut = self.spare_cut.get(members[0].section, 0) if members else 0
+        return max(wanted - cut, 0)
 
     def _add_load(self, slot, va):
         self.phase_loads[(slot - 1) % 3] += va
@@ -156,7 +163,7 @@ class BoardPlan(object):
                 self._add_load(s, item.load_va / item.poles)
             row += 3 * int(math.ceil(item.poles / 3))
         singles = [i for i in members if i.poles == 1]
-        n_spares = spares_needed(len(members))
+        n_spares = self._spares_for(members)
         free = [s for s in range(slot, row) if s not in used]
         need = len(singles) + n_spares - len(free)
         if need > 0:
@@ -209,6 +216,9 @@ class BoardPlan(object):
         """'36 ways, 100mA RCCB 40A 4P: 14 circuits + 2 spares, ...' for the preview."""
         parts = [u"%d ways (was %d)%s" % (self.ways, self.old_ways,
                                           u" MORE THAN 42: SPLIT THE BOARD" if self.too_big else u"")]
+        dropped = sum(self.spare_cut.values())
+        if dropped and not self.too_big:
+            parts[0] += u", %d spare%s dropped to fit 42" % (dropped, u"" if dropped == 1 else u"s")
         for section in sorted(self.rcds):
             spares = len(self.spare_slots[section])
             parts.append(u"%s: %d circuits + %d spare%s" % (
@@ -222,3 +232,19 @@ class BoardPlan(object):
             parts.append(u"%d circuit%s moved" % (len(self.moved),
                                                    "" if len(self.moved) == 1 else "s"))
         return u", ".join(parts)
+
+
+def fitted(make):
+    """The plan `make(spare_cut)` gives, with spares taken off one at a time
+    (from the section with the most) until the board fits 42 ways; the plan
+    without any spare when even that does not fit (it stays too_big)."""
+    cut = {}
+    plan = make(cut)
+    while plan.too_big:
+        counts = dict((s, len(slots)) for s, slots in plan.spare_slots.items() if slots)
+        if not counts:
+            return plan
+        section = max(sorted(counts), key=lambda s: counts[s])
+        cut[section] = cut.get(section, 0) + 1
+        plan = make(dict(cut))
+    return plan

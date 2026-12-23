@@ -53,7 +53,9 @@ def ring_limit(value):
 
 
 def is_ring(circuit, ring_above=RING_ABOVE_W):
-    return circuit.kind == describe.POWER and \
+    """A power circuit over the limit, feeding more than one load: a single
+    load (one isolator, one socket) is never a ring (user, 2026-12-23)."""
+    return circuit.kind == describe.POWER and len(circuit.labels or []) > 1 and \
         (getattr(circuit, "watts", None) or 0.0) > ring_above + 1e-6
 
 

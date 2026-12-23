@@ -113,9 +113,24 @@ def read(board, boxes, types, values, models):
     return ordered(found)
 
 
+def is_site(circuit):
+    """A circuit for the site (outside): SITE in its Load Name."""
+    import re
+    for name in (getattr(circuit, "new", None), getattr(circuit, "old", None)):
+        if name and re.search(r"\bSITE\b", u"%s" % name, re.I):
+            return True
+    return False
+
+
 def section(circuit):
-    """Lighting and FCU circuits on the 100 mA RCD, the rest on 30 mA."""
+    """Lighting, FCU and AC circuits on the 100 mA RCD, the rest on 30 mA
+    (an AC load type goes with lighting: user, 2026-12-23)."""
+    if circuit.kind == LIGHTING and is_site(circuit):
+        return SECTION_30MA         # site (outdoor) lighting: 30 mA (user, 2026-12-23)
     if circuit.kind == LIGHTING or getattr(circuit, "fcu", False):
+        return SECTION_100MA
+    t = getattr(circuit, "load_type", None)
+    if t is not None and (getattr(t, "name", u"") or u"").upper() == u"AC":
         return SECTION_100MA
     return SECTION_30MA
 
@@ -163,6 +178,19 @@ def write_fill(doc, work):
             except Exception as error:
                 sub.RollBack()
                 results.append((board.name, u"Board", u"Not changed: %s" % error, "bad"))
+                continue
+            sub = SubTransaction(doc)       # isolator / RCD cells over the new rows
+            sub.Start()
+            try:
+                from panelpro import revit_iso
+                done = revit_iso.rewrite(doc, board)
+                sub.Commit()
+                if done is not None:
+                    results.append((board.name, u"Isolator + RCD", done[0], done[1]))
+            except Exception as error:
+                sub.RollBack()
+                results.append((board.name, u"Isolator + RCD",
+                                u"Not written again: %s (run tab 3 on it)" % error, "bad"))
         t.Commit()
     except Exception:
         t.RollBack()

@@ -4,7 +4,7 @@ from pyrevit import forms, revit
 
 from circuitdesc import revit_desc
 from circuitdesc import settings as desc_settings
-from panelpro import revit_pp, settings
+from panelpro import revit_iso, revit_pp, settings
 
 TITLE = "PanelPro"
 
@@ -39,6 +39,8 @@ def run():
         "write_fill": lambda work: revit_pp.write_fill(doc, work),
         "feeder": revit_pp.feeder_row,
         "write_feeders": lambda rows: revit_pp.write_feeders(doc, rows),
+        "iso": revit_iso.read,
+        "write_iso": lambda items: revit_iso.write(doc, items),
         "boxes": settings.boxes(),
         "save_boxes": settings.save_boxes,
         "types": settings.load_types(),

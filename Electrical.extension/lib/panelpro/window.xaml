@@ -243,19 +243,56 @@
             </DockPanel>
           </TabItem>
 
-          <!-- 3: results -->
+          <!-- 3: isolator and RCD cells of the panel schedules -->
           <TabItem>
             <TabItem.Header>
               <StackPanel Orientation="Horizontal">
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
                 </Border>
+                <TextBlock Text="Isolator + RCD" VerticalAlignment="Center"/>
+              </StackPanel>
+            </TabItem.Header>
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                         Text="In each ticked panel's own schedule: the INCOMER RATING column is merged over the whole table with the isolator, and the BUSBAR SECTION / RCD column into one block per RCD section (lighting + FCU 100mA, power 30mA), text vertical. Ratings come from the main breaker (Upstream_Protection_Rating_A). Click a cell to change its text. No parameter is written. Try one panel first."/>
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button x:Name="IsoButton" DockPanel.Dock="Right" Content="Write to schedules"
+                        Style="{StaticResource PrimaryButton}"
+                        ToolTip="Merge and fill the isolator and RCD cells of the ticked panels' schedules"/>
+                <TextBlock x:Name="IsoInfo" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <DataGrid x:Name="IsoGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                        CanUserDeleteRows="False" SelectionMode="Single"
+                        GridLinesVisibility="Horizontal" HeadersVisibility="Column"
+                        HorizontalScrollBarVisibility="Disabled">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="Main breaker" Binding="{Binding main}" Width="80" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="Isolator (click to change)" Binding="{Binding isolator, UpdateSourceTrigger=LostFocus}" Width="3*"/>
+                  <DataGridTextColumn Header="RCD 1 rows" Binding="{Binding rows1}" Width="2*" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="RCD 1" Binding="{Binding rcd1, UpdateSourceTrigger=LostFocus}" Width="2*"/>
+                  <DataGridTextColumn Header="RCD 2 rows" Binding="{Binding rows2}" Width="2*" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="RCD 2" Binding="{Binding rcd2, UpdateSourceTrigger=LostFocus}" Width="2*"/>
+                  <DataGridTemplateColumn Header="Status" Width="3*" CellTemplate="{StaticResource StatusChip}"/>
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </TabItem>
+
+          <!-- 4: results -->
+          <TabItem>
+            <TabItem.Header>
+              <StackPanel Orientation="Horizontal">
+                <Border Style="{StaticResource StepNumber}">
+                  <TextBlock Text="4" Style="{StaticResource StepNumberText}"/>
+                </Border>
                 <TextBlock x:Name="ResultsTabText" Text="Results" VerticalAlignment="Center"/>
               </StackPanel>
             </TabItem.Header>
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,8"
-                         Text="What was written in this window, newest first. Ctrl+Z in Revit undoes one Fill or one Write sizes."/>
+                         Text="What was written in this window, newest first. Ctrl+Z in Revit undoes one Fill, one Write sizes or one Write to schedules."/>
               <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                         CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
                         GridLinesVisibility="Horizontal" HeadersVisibility="Column"
