@@ -113,9 +113,20 @@ def read(board, boxes, types, values, models):
     return ordered(found)
 
 
+def is_site(circuit):
+    """A circuit for the site (outside): SITE in its Load Name."""
+    import re
+    for name in (getattr(circuit, "new", None), getattr(circuit, "old", None)):
+        if name and re.search(r"\bSITE\b", u"%s" % name, re.I):
+            return True
+    return False
+
+
 def section(circuit):
     """Lighting, FCU and AC circuits on the 100 mA RCD, the rest on 30 mA
     (an AC load type goes with lighting: user, 2026-12-23)."""
+    if circuit.kind == LIGHTING and is_site(circuit):
+        return SECTION_30MA         # site (outdoor) lighting: 30 mA (user, 2026-12-23)
     if circuit.kind == LIGHTING or getattr(circuit, "fcu", False):
         return SECTION_100MA
     t = getattr(circuit, "load_type", None)
