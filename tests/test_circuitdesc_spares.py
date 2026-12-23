@@ -109,3 +109,22 @@ def test_phases_balanced():
 def test_balanced_with_six_circuits_on_a_three_phase_board():
     plan = board(singles([S2] * 6, load=1000.0))
     assert plan.phase_loads == [2000.0, 2000.0, 2000.0]
+
+
+def test_spares_dropped_to_fit_42_ways():
+    from circuitdesc.spares import BoardPlan, Item, fitted, SECTION_100MA as A, SECTION_30MA as B
+    items = [Item(i, i, 1, A, 100) for i in range(1, 21)] + \
+        [Item(100 + i, 20 + i, 1, B, 100) for i in range(1, 19)]
+    plain = BoardPlan(None, "x", items, [], [], 42, 3, {}, balance=False)
+    assert plain.too_big
+    plan = fitted(lambda cut: BoardPlan(None, "x", items, [], [], 42, 3, {}, balance=False,
+                                        spare_cut=cut))
+    assert not plan.too_big and plan.ways == 42
+    assert u"dropped to fit 42" in plan.text()
+
+
+def test_board_too_big_even_without_spares_stays_too_big():
+    from circuitdesc.spares import BoardPlan, Item, fitted, SECTION_30MA as B
+    items = [Item(i, i, 1, B, 100) for i in range(1, 46)]
+    plan = fitted(lambda cut: BoardPlan(None, "x", items, [], [], 42, 3, {}, spare_cut=cut))
+    assert plan.too_big and not plan.new_spares

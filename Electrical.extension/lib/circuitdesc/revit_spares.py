@@ -7,7 +7,7 @@ from Autodesk.Revit.DB.Electrical import ElectricalSystem
 
 from circuitdesc import revit_desc
 from circuitdesc.spares import (
-    CIRCUIT, SECTION_100MA, SECTION_30MA, SPACE, SPARE, BoardPlan, Item,
+    CIRCUIT, SECTION_100MA, SECTION_30MA, SPACE, SPARE, BoardPlan, Item, fitted,
 )
 
 P_WAYS = "No_Of_Ways"
@@ -77,13 +77,17 @@ def plan(board, info, rcd=True, balance=True):
             items.append(Item(key, start, poles, section, load, system.CircuitNumber))
     rcds = dict((s, revit_desc.text_of(board.LookupParameter(P_SECTION % s)))
                 for s in (SECTION_100MA, SECTION_30MA))
-    made = BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
-                     _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=balance)
+    def make(bal, cut):
+        return BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
+                         _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=bal,
+                         spare_cut=cut)
+    made = make(balance, None)
     if made.too_big and balance:        # balancing leaves gaps: pack in order
-        packed = BoardPlan(board, revit_desc.panel_name(board), items, spares, spaces,
-                           _max_slots(board), _per_way(board), rcds, rcd=rcd, balance=False)
+        packed = make(False, None)
         if packed.ways < made.ways:
             made = packed
+    if made.too_big:                    # still too big: fewer spares (user)
+        made = fitted(lambda cut: make(made.balance, cut))
     return made
 
 
