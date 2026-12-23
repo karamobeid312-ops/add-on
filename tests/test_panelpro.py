@@ -187,8 +187,8 @@ def test_locked_row_shows_what_it_has_and_main_board_not_editable():
     assert not m.can and not m.editable
 
 
-def _wired(watts, kind=POWER):
-    c = _circuit(kind=kind, old_wiring={"MCB": "", "Circuit_Wire_Size_mm2": "",
+def _wired(watts, kind=POWER, loads=2):
+    c = _circuit(kind=kind, labels=("012 ROOM",) * loads, old_wiring={"MCB": "", "Circuit_Wire_Size_mm2": "",
                                         "Earth_Wire_Size_mm2": "", "Circuit_Type": "",
                                         "Circuit_Wire_Rating": "", "DF": ""})
     c.watts = watts
@@ -203,6 +203,8 @@ def test_ring_above_the_limit():
     assert c.wiring["MCB"] == "20" and c.wiring["Circuit_Type"] == "RAD"
     c = fill.apply(_wired(5000.0, LIGHTING), {fill.WIRES: True}, lt.defaults()[0], 1600.0)
     assert c.wiring["Circuit_Type"] == "RAD"          # lighting is never a ring
+    c = fill.apply(_wired(3640.0, loads=1), {fill.WIRES: True}, lt.defaults()[-1], 1600.0)
+    assert c.wiring["MCB"] == "20" and c.wiring["Circuit_Type"] == "RAD"   # one load
 
 
 def test_ring_limit_text():
