@@ -114,8 +114,12 @@ def read(board, boxes, types, values, models):
 
 
 def section(circuit):
-    """Lighting and FCU circuits on the 100 mA RCD, the rest on 30 mA."""
+    """Lighting, FCU and AC circuits on the 100 mA RCD, the rest on 30 mA
+    (an AC load type goes with lighting: user, 2026-12-23)."""
     if circuit.kind == LIGHTING or getattr(circuit, "fcu", False):
+        return SECTION_100MA
+    t = getattr(circuit, "load_type", None)
+    if t is not None and (getattr(t, "name", u"") or u"").upper() == u"AC":
         return SECTION_100MA
     return SECTION_30MA
 

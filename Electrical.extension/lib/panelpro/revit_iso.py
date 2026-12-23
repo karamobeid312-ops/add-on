@@ -73,6 +73,13 @@ def read(board, values, boxes=None):
     main = _main_text(element)
     layout = None
     circuits = revit_desc.read(element, board.systems, [], values)
+    try:
+        from panelpro import settings
+        types = settings.load_types()
+        for c in circuits:
+            c.load_type = revit_pp.load_type(c, types)
+    except Exception:
+        pass
     rows = []
     for c in circuits:
         try:
