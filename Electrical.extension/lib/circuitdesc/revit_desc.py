@@ -282,12 +282,32 @@ def is_fcu(element):
     return any(FCU_WORD in (n or u"").upper() for n in names)
 
 
+ISOLATOR_TYPE = u"ISO"         # an isolator is always ISO (user, 2026-12-23)
+
+
+def is_isolator(element):
+    """An isolator: ISOLATOR in its family or type name."""
+    symbol = _symbol(element)
+    names = []
+    try:
+        names.append(symbol.Family.Name)
+    except Exception:
+        pass
+    try:
+        names.append(symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString())
+    except Exception:
+        pass
+    return any(u"ISOLATOR" in (n or u"").upper() for n in names)
+
+
 def fixture_type(element):
-    """What the TYPE column says: the Type Comments of the fixture's type,
-    else its type name."""
+    """What the TYPE column says: ISO for an isolator, else the Type
+    Comments of the fixture's type, else its type name."""
     symbol = _symbol(element)
     if symbol is None:
         return u""
+    if is_isolator(element) and not is_fcu(element):    # FCU isolators keep theirs
+        return ISOLATOR_TYPE
     text = _bip_text(symbol, "ALL_MODEL_TYPE_COMMENTS").strip()
     if text:
         return text
