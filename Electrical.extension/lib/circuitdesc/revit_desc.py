@@ -282,11 +282,13 @@ def is_fcu(element):
     return any(FCU_WORD in (n or u"").upper() for n in names)
 
 
-ISOLATOR_TYPE = u"ISO"         # an isolator is always ISO (user, 2026-12-23)
+ISOLATOR_TYPE = u"ISO"         # an isolator is always ISO (user, 2026-12-23),
+ISOLATOR_WORDS = (u"ISOLATOR", u"DISCONNECT")   # whatever its rating (16A,2P...)
 
 
 def is_isolator(element):
-    """An isolator: ISOLATOR in its family or type name."""
+    """An isolator: ISOLATOR or DISCONNECT in its family or type name
+    (the office family is DM_EL_EF_Disconnect_Wall)."""
     symbol = _symbol(element)
     names = []
     try:
@@ -297,7 +299,7 @@ def is_isolator(element):
         names.append(symbol.get_Parameter(BuiltInParameter.SYMBOL_NAME_PARAM).AsString())
     except Exception:
         pass
-    return any(u"ISOLATOR" in (n or u"").upper() for n in names)
+    return any(w in (n or u"").upper() for n in names for w in ISOLATOR_WORDS)
 
 
 def fixture_type(element):
