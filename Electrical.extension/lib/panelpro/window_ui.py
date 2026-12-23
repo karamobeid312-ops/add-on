@@ -430,7 +430,7 @@ class PanelProWindow(object):
             if board.key in self.isos and self.isos[board.key].edited:
                 continue            # keep the hand edits
             try:
-                self.isos[board.key] = self.revit["iso"](board, self.values)
+                self.isos[board.key] = self.revit["iso"](board, self.values, self.boxes)
             except Exception as error:
                 self.isos[board.key] = isolator.BoardIso(board.key, board.name, u"", True, [], 0,
                                                          error=u"Not read: %s" % error)
@@ -482,9 +482,17 @@ class PanelProWindow(object):
         if not todo:
             self._alert(u"Nothing to write: tick the panels and check their status.")
             return
-        if not self._ask(u"Merge and fill the isolator and RCD cells in the schedules of "
-                         u"%d panel%s?\n\nOne undo step in Revit." % (
-                             len(todo), u"" if len(todo) == 1 else u"s")):
+        text = u"Merge and fill the isolator and RCD cells in the schedules of %d panel%s?" % (
+            len(todo), u"" if len(todo) == 1 else u"s")
+        laid = [i for _, i in todo if getattr(i, "layout", None) is not None]
+        if laid:
+            text += (u"\n\nLighting/FCU and power circuits are mixed in %s, so %s laid out "
+                     u"in RCD sections first, as Fill > Spares + spaces + RCD does (%s)." % (
+                         u", ".join(i.panel for i in laid),
+                         u"it is" if len(laid) == 1 else u"they are",
+                         u", ".join(u"%s: %d circuits move" % (i.panel, len(i.layout.moved))
+                                    for i in laid)))
+        if not self._ask(text + u"\n\nOne undo step in Revit."):
             return
         self._status(u"Writing...", "")
         try:

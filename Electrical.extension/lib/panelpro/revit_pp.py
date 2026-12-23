@@ -163,6 +163,19 @@ def write_fill(doc, work):
             except Exception as error:
                 sub.RollBack()
                 results.append((board.name, u"Board", u"Not changed: %s" % error, "bad"))
+                continue
+            sub = SubTransaction(doc)       # isolator / RCD cells over the new rows
+            sub.Start()
+            try:
+                from panelpro import revit_iso
+                done = revit_iso.rewrite(doc, board)
+                sub.Commit()
+                if done is not None:
+                    results.append((board.name, u"Isolator + RCD", done[0], done[1]))
+            except Exception as error:
+                sub.RollBack()
+                results.append((board.name, u"Isolator + RCD",
+                                u"Not written again: %s (run tab 3 on it)" % error, "bad"))
         t.Commit()
     except Exception:
         t.RollBack()

@@ -9,6 +9,8 @@ from __future__ import division
 from Autodesk.Revit.DB import SectionType, SubTransaction, Transaction
 
 from circuitdesc import revit_desc, revit_spares
+from circuitdesc.describe import LIGHTING
+from circuitdesc.spares import SECTION_100MA, SECTION_30MA
 from panelpro import isolator, revit_pp
 
 VERTICAL = 900          # TextOrientation is degrees x 10
@@ -45,29 +47,55 @@ def slot_labels(last_slot, per_way):
                 for s in range(1, last_slot + 1))
 
 
-def read(board, values):
+def _layout(board, circuits, boxes):
+    """The board's RCD-section layout (PanelPro Fill's Spares + spaces + RCD),
+    for a board whose lighting/FCU and power circuits are mixed."""
+    info = dict((revit_desc.id_int(c.ref.Id), (revit_pp.section(c), c.watts or 0.0))
+                for c in circuits)
+    plan = revit_spares.plan(board.element, info, rcd=True,
+                             balance=bool((boxes or {}).get("balance", True)))
+    rows = [(i.section, plan.targets[i.key], i.poles, i.load_va) for i in plan.items]
+    for section, slots in plan.spare_slots.items():
+        rows += [(section, s, 1, 0.0) for s in slots]
+    lighting = all(c.kind == LIGHTING for c in circuits
+                   if revit_pp.section(c) == SECTION_100MA)
+    plan.spare_amps = {SECTION_100MA: 16.0 if lighting else 20.0, SECTION_30MA: 20.0}
+    return plan, rows
+
+
+def read(board, values, boxes=None):
     """BoardIso of a board: its circuits' RCD sections (as PanelPro lays them
-    out) and its main breaker."""
+    out) and its main breaker. A board whose sections are mixed gets the
+    layout it would be given first (iso.layout), shown before writing."""
     element = board.element
     per_way = revit_spares._per_way(element)
     last_slot = revit_spares._max_slots(element)
     main = _main_text(element)
+    layout = None
+    circuits = revit_desc.read(element, board.systems, [], values)
+    rows = []
+    for c in circuits:
+        try:
+            poles = max(c.ref.PolesNumber, 1)
+        except Exception:
+            poles = 1
+        rows.append((revit_pp.section(c), c.slot, poles, c.watts or 0.0))
     try:
-        circuits = revit_desc.read(element, board.systems, [], values)
-        rows = []
-        for c in circuits:
-            try:
-                poles = max(c.ref.PolesNumber, 1)
-            except Exception:
-                poles = 1
-            rows.append((revit_pp.section(c), c.slot, poles, c.watts or 0.0))
         block_list = isolator.blocks(rows, last_slot)
         error = None if block_list else u"No circuits in the board"
-    except ValueError as e:
-        block_list, error = [], u"%s" % e
+    except ValueError:
+        try:
+            layout, rows = _layout(board, circuits, boxes)
+            last_slot = layout.slots
+            block_list = isolator.blocks(rows, last_slot)
+            error = None
+        except Exception as e:
+            block_list, error = [], u"Sections mixed and no layout possible: %s" % e
     labels = slot_labels(max(last_slot, max([b.last for b in block_list] or [0])), per_way)
-    return isolator.BoardIso(board.key, board.name, main, per_way == 3, block_list,
-                             last_slot, labels, error)
+    iso = isolator.BoardIso(board.key, board.name, main, per_way == 3, block_list,
+                            last_slot, labels, error)
+    iso.layout = layout
+    return iso
 
 
 # ---------------------------------------------------------------- columns
@@ -359,7 +387,14 @@ def write(doc, items):
             sub = SubTransaction(doc)
             sub.Start()
             try:
+                if getattr(iso, "layout", None) is not None:
+                    revit_spares.apply(iso.layout, iso.layout.spare_amps)
+                    doc.Regenerate()
                 text, state = write_board(doc, board, iso)
+                if getattr(iso, "layout", None) is not None:
+                    text = u"Board laid out (%d circuits moved). %s" % (
+                        len(iso.layout.moved), text)
+                    iso.layout = None
                 sub.Commit()
                 iso.written = (text, state)
                 results.append((board.name, u"Isolator + RCD", text, state))
@@ -373,3 +408,35 @@ def write(doc, items):
         t.RollBack()
         raise
     return results
+
+
+def _cell_text(view, row, col):
+    try:
+        return view.GetCellText(SectionType.Body, row, col) or u""
+    except Exception:
+        return u""
+
+
+def was_written(board):
+    """True when the board's schedule already has isolator / RCD cells."""
+    view = revit_spares.schedule_view(board.element)
+    incomer_col, rcd_col = columns(view)
+    data = view.GetTableData().GetSectionData(SectionType.Body)
+    for r in range(data.FirstRowNumber, data.LastRowNumber + 1):
+        if incomer_col is not None and u"ISOLATOR" in _cell_text(view, r, incomer_col).upper():
+            return True
+        if rcd_col is not None and u"MA" in _cell_text(view, r, rcd_col).upper():
+            return True
+    return False
+
+
+def rewrite(doc, board):
+    """After Fill moved a board's circuits, Revit shortens or breaks its
+    merged cells: write them again over the new rows (only when the board
+    had them). Returns (text, state) or None."""
+    if not was_written(board):
+        return None
+    iso = read(board, {"style": None, "upper": True})
+    if not iso.can or iso.layout is not None:
+        return None
+    return write_board(doc, board, iso)

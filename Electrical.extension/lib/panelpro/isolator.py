@@ -145,6 +145,7 @@ class BoardIso(object):
             block.text = rcd_text(self.rcd_amps(block), block.section, three_phase)
         self.written = None             # result text after writing
         self.edited = False
+        self.layout = None              # BoardPlan applied first (sections mixed)
 
     def rcd_amps(self, block):
         if self.main_amps is not None:
@@ -178,6 +179,9 @@ class BoardIso(object):
             return self.error, BAD
         if self.written:
             return self.written
+        if self.layout is not None:
+            return u"Sections mixed: laid out first (%d circuits move)" % \
+                len(self.layout.moved), WARN
         if self.main_amps is None:
             return u"No main breaker: isolator blank, RCD from load", WARN
         return (u"Edited" if self.edited else u"Ready"), OK

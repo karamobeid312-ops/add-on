@@ -74,3 +74,13 @@ def test_slot_text():
     labels = dict((s, u"%s%d" % (u"RYB"[(s - 1) % 3], (s - 1) // 3 + 1)) for s in range(1, 7))
     assert iso.Block(SECTION_30MA, 1, 6).slots_text(labels) == u"R1 - B2"
     assert iso.Block(SECTION_30MA, 1, 6).slots_text() == u"slots 1-6"
+
+
+def test_mixed_board_laid_out_first_is_writable():
+    class Plan(object):
+        moved = [1, 2, 3]
+    blocks = iso.blocks([(SECTION_100MA, 1, 1, 50), (SECTION_30MA, 7, 1, 400)], 24)
+    b = iso.BoardIso(1, u"DB-SITE-01", u"63AT/100AF", True, blocks, 24)
+    b.layout = Plan()
+    text, state = b.status()
+    assert b.can and state == iso.WARN and u"3 circuits move" in text
