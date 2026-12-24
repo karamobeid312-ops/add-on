@@ -1,0 +1,140 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Rev Clouds" Width="1100" Height="700" MinWidth="860" MinHeight="460"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
+        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+  <!-- No event attributes and no x:Class: window_ui.py wires the events and
+       puts the shared theme in place of the THEME marker. -->
+  <Window.Resources>
+<!--THEME-->
+    <DataTemplate x:Key="StatusChip">
+      <Border x:Name="chip" Style="{StaticResource Chip}">
+        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding state}" Value="ok">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="warn">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding state}" Value="bad">
+          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="WriteBox">
+      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"
+                IsEnabled="{Binding can}"/>
+    </DataTemplate>
+    <Style x:Key="StepNumber" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="CornerRadius" Value="9"/>
+      <Setter Property="Width" Value="18"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="0,0,7,0"/>
+    </Style>
+    <Style x:Key="StepNumberText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#FFFFFFFF"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="14,0,6,0"/>
+    </Style>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+      <Setter Property="Margin" Value="0,6,0,2"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
+      <DockPanel>
+        <Border Style="{StaticResource Badge}">
+          <TextBlock Text="REV" Style="{StaticResource BadgeText}"/>
+        </Border>
+        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}" TextAlignment="Right" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Rev Clouds" Style="{StaticResource HeaderTitle}"/>
+          <TextBlock Text="Find all the revision clouds and change their revision, Comments and Mark in one go" Style="{StaticResource HeaderSub}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
+      <DockPanel LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{StaticResource NoneBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+      <DockPanel>
+        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Read again" Style="{StaticResource SmallButton}" ToolTip="Read the clouds again (also picks up what is selected in Revit now)"/>
+        <TextBlock DockPanel.Dock="Left" Text="Clouds" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
+        <ComboBox x:Name="ScopeCombo" DockPanel.Dock="Left" Width="220"/>
+        <TextBlock DockPanel.Dock="Left" Text="Now on" Style="{StaticResource BarLabel}"/>
+        <ComboBox x:Name="FromCombo" DockPanel.Dock="Left" Width="300"/>
+        <TextBlock DockPanel.Dock="Left" Text="Search" Style="{StaticResource BarLabel}"/>
+        <TextBox x:Name="SearchText" DockPanel.Dock="Left" Width="160" ToolTip="Sheet number or name, view, Comments or Mark"/>
+        <TextBlock/>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,10">
+      <DockPanel>
+        <Button x:Name="ChangeButton" DockPanel.Dock="Right" Content="Change ticked clouds" Style="{StaticResource PrimaryButton}" VerticalAlignment="Bottom" ToolTip="Change every ticked cloud (one undo)"/>
+        <Grid Margin="0,0,16,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="320"/>
+            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="Change to revision" Style="{StaticResource BarLabel}" Margin="0,0,8,0" FontWeight="SemiBold"/>
+          <ComboBox x:Name="ToCombo" Grid.Row="0" Grid.Column="1"/>
+          <CheckBox x:Name="UnlockCheck" Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2" Margin="16,0,0,0" VerticalAlignment="Center" Content="Unlock issued revisions for the change (they are ticked 'Issued' again after)"/>
+          <CheckBox x:Name="CommentsCheck" Grid.Row="1" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Content="Set Comments to"/>
+          <TextBox x:Name="CommentsText" Grid.Row="1" Grid.Column="1" Margin="0,8,0,0"/>
+          <CheckBox x:Name="MarkCheck" Grid.Row="1" Grid.Column="2" Margin="16,8,8,0" VerticalAlignment="Center" Content="Set Mark to"/>
+          <TextBox x:Name="MarkText" Grid.Row="1" Grid.Column="3" Margin="0,8,0,0" Width="160" HorizontalAlignment="Left"/>
+          <TextBlock x:Name="PlanText" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </Grid>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Margin="10">
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <Button x:Name="TickAllButton" DockPanel.Dock="Left" Content="Tick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+        <Button x:Name="TickNoneButton" DockPanel.Dock="Left" Content="Untick all" Style="{StaticResource SmallButton}" Margin="0,0,6,0"/>
+        <Button x:Name="ShowButton" DockPanel.Dock="Left" Content="Select ticked in Revit" Style="{StaticResource SmallButton}" Margin="0,0,12,0" ToolTip="Select the ticked clouds in Revit (double-click a row shows that cloud)"/>
+        <TextBlock x:Name="TotalText" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}"/>
+      </DockPanel>
+      <DataGrid x:Name="CloudGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" SelectionUnit="FullRow" GridLinesVisibility="Horizontal" CanUserReorderColumns="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Disabled" IsReadOnly="False" SelectionMode="Extended">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Do" Width="40" CellTemplate="{StaticResource WriteBox}"/>
+          <DataGridTextColumn Header="Sheet" Binding="{Binding sheet}" Width="*" IsReadOnly="True"/>
+          <DataGridTextColumn Header="Drawn" Binding="{Binding where}" Width="3*" IsReadOnly="True"/>
+          <DataGridTextColumn Header="Revision now" Binding="{Binding rev}" Width="3*" IsReadOnly="True"/>
+          <DataGridTextColumn Header="Comments" Binding="{Binding comments}" Width="2*" IsReadOnly="True"/>
+          <DataGridTextColumn Header="Mark" Binding="{Binding mark}" Width="60" IsReadOnly="True"/>
+          <DataGridTemplateColumn Header="After the change" Width="3*" IsReadOnly="True" CellTemplate="{StaticResource StatusChip}"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DockPanel>
+</Window>
