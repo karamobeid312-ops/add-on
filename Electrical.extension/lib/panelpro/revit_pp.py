@@ -103,11 +103,12 @@ def load_type(circuit, types):
     return loadtypes.classify(types, circuit.kind == LIGHTING, names, classes)
 
 
-def read(board, boxes, types, values, models):
+def read(board, boxes, types, values, models, progress=None):
     """[Circuit] of a board with what the ticked boxes give it. Rooms are
-    only looked up when Load Name is ticked (it is the slow part)."""
+    only looked up when Load Name is ticked (it is the slow part).
+    progress(done, total) is called before each circuit."""
     found = revit_desc.read(board.element, board.systems,
-                            models if boxes.get(fill.NAME) else [], values)
+                            models if boxes.get(fill.NAME) else [], values, progress)
     for c in found:
         fill.apply(c, boxes, load_type(c, types), fill.ring_limit(values.get("ring_w")))
     return ordered(found)
