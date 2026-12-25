@@ -286,10 +286,9 @@ def _yes_no_names(element):
 
 
 def title_block_yes_no(doc, label=u""):
-    """Names of the Yes/No parameters of a placed title block of `label`
-    ('Family : Type'; else the same family; else any placed title block),
-    instance parameters first, then the type's; [] when no title block is
-    placed or none has Yes/No parameters."""
+    """Names of the Yes/No parameters (instance and type) of every placed
+    title block, together; [] when no title block is placed. `label`
+    ('Family : Type') is kept for the callers."""
     placed = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks)
                   .WhereElementIsNotElementType())
     if not placed:
@@ -310,20 +309,23 @@ def title_block_yes_no(doc, label=u""):
     family = label.split(u" : ")[0] if label else u""
     order = ([tb for tb in placed if label and label_of(tb) == label] +
              [tb for tb in placed if family and family_of(tb) == family] + placed)
-    seen = set()
+    # every placed title block (a model can hold other types with fewer
+    # Yes/No boxes): the names of all of them together, instance + type
+    seen, names, symbols = set(), [], set()
     for tb in order:
         key = id_int(tb.Id)
         if key in seen:
             continue
         seen.add(key)
-        names = _yes_no_names(tb)
+        names += [n for n in _yes_no_names(tb) if n not in names]
         try:
-            names += [n for n in _yes_no_names(tb.Symbol) if n not in names]
+            sym = id_int(tb.Symbol.Id)
+            if sym not in symbols:
+                symbols.add(sym)
+                names += [n for n in _yes_no_names(tb.Symbol) if n not in names]
         except Exception:
             pass
-        if names:
-            return sorted(names, key=lambda n: n.lower())
-    return []
+    return sorted(names, key=lambda n: n.lower())
 
 
 def selected_sheets(doc, uidoc):
