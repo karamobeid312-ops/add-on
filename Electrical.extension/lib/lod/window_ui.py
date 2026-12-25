@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The LOD Studio window (WPF), in the Electrical tab's shared look: every
-LOD tool in one window, one tab per step.
+"""The LOD Studio window (WPF), in PanelPro's "Nameplate" look
+(panelpro/theme.xaml and its Barlow fonts): every LOD tool in one window,
+one tab per step.
 
 Works with pyRevit's IronPython 2.7 and CPython 3 engines: the XAML is
 loaded with XamlReader, events are wired here and the grids show a
@@ -12,13 +13,20 @@ from __future__ import division
 import os
 
 import elecui as ui
-from lod import export, keyplan, placeviews, studio
+from lod import export, keyplan, studio
 from lod.compare import compare
 
 XAML_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window.xaml")
+PANELPRO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "panelpro")
+THEME_FILE = os.path.join(PANELPRO_DIR, "theme.xaml")
+FONTS_DIR = os.path.join(PANELPRO_DIR, "fonts")
+MARKER = "<!--PANELPRO-THEME-->"
+FONTS = "__FONTS__"
+FONT_COPY = "PanelPro-fonts-1"      # the same %TEMP% copy PanelPro makes
 TITLE = "LOD Studio"
-ACCENT = "#6A55C8"              # LOD violet
-NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "SearchText",
+NAMES = ("ModelText", "ProjectField", "ProjectText", "StatusDot", "StatusText", "CloseButton",
+         "SetupButton", "SearchText",
          "ReloadButton", "BrowseButton", "FileText", "Steps",
          "CreateTabText", "CreateButton", "CreateKeyplans", "CreateViews", "TitleBlockCombo",
          "CreateGrid",
@@ -28,9 +36,8 @@ NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "
          "KeyTabText", "KeyButton", "KeyShowCombo", "KeyGrid",
          "RevMapPanel", "ScopeTabText", "ScopeButton", "ScopeShowCombo", "ScopeGrid",
          "ExportUpdate", "ExportNew", "ExportButton", "ExportGrid",
-         "SetupPanel", "SetupDone", "PrefixText", "RevText", "AreaText", "SetupFileText",
-         "BuildingsText", "NumberedText", "HeadNumberText", "HeadTitleText", "HeadRevText",
-         "HeadAreaText", "KeyReadButton", "KeyClearButton", "KeyRulesGrid", "ScopeRulesGrid",
+         "SetupPanel", "SetupDone", "PrefixText", "RevText", "AreaText", "RulesButton",
+         "RulesResetButton", "RulesInfo", "ParamsButton", "ParamsGrid",
          "TickSelectedButton", "UntickSelectedButton", "TickAllButton", "UntickAllButton")
 TAB_NAMES = ("create", "compare", "views", "keys", "scope", "export")
 COLUMNS = ("key", "number", "c1", "c2", "c3", "status", "state")
@@ -38,9 +45,69 @@ SHOW = ((u"all", u"All sheets"), (u"todo", u"To do (ticked)"), (u"problem", u"Pr
         (u"done", u"Up to date"))
 
 
-def window_xaml():
+def theme_body():
+    """What is inside PanelPro's theme.xaml ResourceDictionary."""
+    with open(THEME_FILE, "rb") as f:
+        text = f.read().decode("utf-8")
+    start = text.index(">", text.index("<ResourceDictionary")) + 1
+    return text[start:text.rindex("</ResourceDictionary>")]
+
+
+def fonts_folder():
+    """PanelPro's bundled fonts, copied once into the temp folder (WPF keeps
+    a font file open until Revit closes, which would stop an unzip over the
+    extension). The extension's own folder when the copy cannot be made."""
+    import shutil
+    import tempfile
+    try:
+        target = os.path.join(tempfile.gettempdir(), FONT_COPY)
+        if not os.path.isdir(target):
+            os.makedirs(target)
+        for name in os.listdir(FONTS_DIR):
+            source, copy = os.path.join(FONTS_DIR, name), os.path.join(target, name)
+            if os.path.isfile(source) and (not os.path.isfile(copy) or
+                                           os.path.getsize(copy) != os.path.getsize(source)):
+                shutil.copyfile(source, copy)
+        return target
+    except Exception:
+        return FONTS_DIR
+
+
+def folder_uri(folder):
+    """file:/// address of `folder`, ending in /, safe in a XAML font list."""
+    folder = folder.rstrip("\\/") + os.sep
+    try:
+        from System import Uri
+        uri = Uri(folder).AbsoluteUri
+    except Exception:           # CPython (tests)
+        path = folder.replace("\\", "/")
+        uri = "file://" + ("" if path.startswith("/") else "/") + path.replace(" ", "%20")
+    return uri.replace(",", "%2C").replace("&", "&amp;")
+
+
+def window_xaml(fonts=None):
+    """The window's XAML with PanelPro's theme in it. `fonts`: the folder of
+    the Barlow fonts (default: fonts_folder()); False for Segoe UI only."""
     with open(XAML_FILE, "rb") as f:
-        return f.read().decode("utf-8")
+        text = f.read().decode("utf-8")
+    if MARKER not in text:
+        raise ValueError("window.xaml has no %s line" % MARKER)
+    text = text.replace(MARKER, theme_body(), 1)
+    if fonts is False:
+        return text.replace(FONTS + "#", "")
+    return text.replace(FONTS, folder_uri(fonts or fonts_folder()))
+
+
+def load_window():
+    """Parse the window (theme and fonts) and give it Revit as owner."""
+    ui.load_references()
+    from System.Windows.Markup import XamlReader
+    try:
+        win = XamlReader.Parse(window_xaml())
+    except Exception:
+        win = XamlReader.Parse(window_xaml(fonts=False))
+    ui.set_owner(win)
+    return win
 
 
 def matches(r, search):
@@ -90,10 +157,17 @@ class StudioWindow(object):
         self.sheets, self.sheet_list, self.views = [], [], []
         self.rows = {"create": [], "compare": [], "views": [], "keys": [], "scope": [], "export": []}
         self.notes = {}                 # row key -> (status, state) after an action
-        self.win = ui.load_window(window_xaml(), ACCENT)
+        self.win = load_window()
         for name in NAMES:
             setattr(self, name, self.win.FindName(name))
-        self.ModelText.Text = model_text
+        model, _, project = (model_text or u"").partition(u"\n")
+        self.ModelText.Text = model
+        self.ModelText.ToolTip = model or None
+        if project.strip():
+            self.ProjectText.Text = project.strip()
+            self.ProjectText.ToolTip = project.strip()
+            from System.Windows import Visibility
+            self.ProjectField.Visibility = Visibility.Visible
         self.grids = {"create": self.CreateGrid, "compare": self.CompareGrid,
                       "views": self.ViewsGrid, "keys": self.KeyGrid, "scope": self.ScopeGrid,
                       "export": self.ExportGrid}
@@ -105,17 +179,14 @@ class StudioWindow(object):
         self.blocks = revit["title_blocks"]()
         for name in sorted(self.blocks):
             self.TitleBlockCombo.Items.Add(name)
-        self._select_title_block()
-        self._fill_setup()
-        self._wire()
-        self._status(u"Reading the LOD and the sheets...", "")
-        self.win.ContentRendered += self._first_load
-
-    def _select_title_block(self):
         if self.values.get("title_block") in self.blocks:
             self.TitleBlockCombo.SelectedItem = self.values["title_block"]
         elif self.blocks:
             self.TitleBlockCombo.SelectedIndex = 0
+        self._fill_setup()
+        self._wire()
+        self._status(u"Reading the LOD and the sheets...", "")
+        self.win.ContentRendered += self._first_load
 
     def _first_load(self, sender, args):
         if getattr(self, "_loaded", False):
@@ -143,8 +214,9 @@ class StudioWindow(object):
         self.ExportButton.Click += self.on_export
         self.SetupButton.Click += lambda s, e: self._setup(True)
         self.SetupDone.Click += lambda s, e: self._setup(False)
-        self.KeyReadButton.Click += self.on_key_read
-        self.KeyClearButton.Click += self.on_key_clear
+        self.RulesButton.Click += self.on_rules
+        self.RulesResetButton.Click += self.on_rules_reset
+        self.ParamsButton.Click += self.on_params
         for grid in self.grids.values():
             grid.PreviewKeyDown += self.on_key
         self.TickSelectedButton.Click += lambda s, e: self._tick(True, selected=True)
@@ -168,100 +240,16 @@ class StudioWindow(object):
 
     # ------------------------------------------------------------ setup
 
-    HEADING_BOXES = (("number", "HeadNumberText"), ("title", "HeadTitleText"),
-                     ("rev", "HeadRevText"), ("area", "HeadAreaText"))
-    TEXT_BOXES = (("title_prefix", "PrefixText", False), ("rev_param", "RevText", True),
-                  ("area_param", "AreaText", True), ("buildings", "BuildingsText", True),
-                  ("numbered", "NumberedText", True))
-
-    def headings(self):
-        import json
-        try:
-            found = json.loads(self.values.get("headings") or u"{}")
-            return dict((k, u"%s" % v) for k, v in found.items() if (u"%s" % v).strip())
-        except (ValueError, AttributeError):
-            return {}
-
-    def configure_words(self):
-        placeviews.configure(self.values.get("buildings") or u"",
-                             self.values.get("numbered") or u"",
-                             self.values.get("title_prefix") or u"")
-
     def _fill_setup(self):
-        for key, name, _ in self.TEXT_BOXES:
-            getattr(self, name).Text = self.values.get(key) or u""
-        heads = self.headings()
-        for kind, name in self.HEADING_BOXES:
-            getattr(self, name).Text = heads.get(kind, u"")
-        path = self.revit["setup_file"](self.values.get("lod_path") or u"")
-        self.SetupFileText.Text = (u"Saved for this project in %s" % path) if path else \
-            u"Pick the LOD first: the setup is saved next to it, for everyone using it."
-        rules = self._rules(quiet=True) or []
-        self._fill_key_rules([keyplan.rule_row(r) for r in rules])
-        self._fill_scope_rules(studio.parse_scope_rules(self.values.get("scope_rules")))
-
-    def _fill_key_rules(self, rows):
-        from System import Boolean, String
-        from System.Data import DataTable
-        table = DataTable("KeyRules")
-        for name in ("parameter", "on", "also", "off"):
-            table.Columns.Add(name, String).DefaultValue = u""
-        table.Columns.Add("always", Boolean).DefaultValue = False
-        self._kept = [r["rule"] for r in rows if r.get("kept")]
-        for r in rows:
-            if r.get("kept"):
-                continue
-            row = table.NewRow()
-            for name in ("parameter", "on", "also", "off"):
-                row[name] = String(r.get(name) or u"")
-            row["always"] = bool(r.get("always"))
-            table.Rows.Add(row)
-        self.key_table = table
-        self.KeyRulesGrid.ItemsSource = table.DefaultView
-
-    def _read_key_rules(self):
-        rules = []
-        for row in self.key_table.Rows:
-            try:
-                values = {"parameter": u"%s" % row["parameter"], "on": u"%s" % row["on"],
-                          "also": u"%s" % row["also"], "off": u"%s" % row["off"],
-                          "always": bool(row["always"]) if u"%s" % row["always"] else False}
-            except Exception:
-                continue                # a deleted row
-            rule = keyplan.row_rule(values)
-            if rule is not None:
-                rules.append(rule)
-        return rules + list(getattr(self, "_kept", []))
-
-    def _fill_scope_rules(self, rules):
-        from System import String
-        from System.Data import DataTable
-        boxes = sorted(set(name for _, name in self.revit["scope_boxes"]()))
-        for column in self.ScopeRulesGrid.Columns:
-            if (u"%s" % column.Header).startswith(u"Scope"):
-                column.ItemsSource = ui.strings(boxes + sorted(set(
-                    b for _, b in rules if b not in boxes)))
-        table = DataTable("ScopeRules")
-        table.Columns.Add("words", String).DefaultValue = u""
-        table.Columns.Add("box", String).DefaultValue = u""
-        for words, box in rules:
-            row = table.NewRow()
-            row["words"] = String(words)
-            row["box"] = String(box)
-            table.Rows.Add(row)
-        self.scope_table = table
-        self.ScopeRulesGrid.ItemsSource = table.DefaultView
-
-    def _read_scope_rules(self):
-        rules = []
-        for row in self.scope_table.Rows:
-            try:
-                words, box = u"%s" % row["words"], u"%s" % row["box"]
-            except Exception:
-                continue
-            if words.strip() and box.strip():
-                rules.append((words.strip(), box.strip()))
-        return rules
+        self.PrefixText.Text = self.values.get("title_prefix") or u""
+        self.RevText.Text = self.values.get("rev_param") or u""
+        self.AreaText.Text = self.values.get("area_param") or u""
+        custom = (self.values.get("keyplan_rules") or u"").strip()
+        try:
+            count = len(keyplan.parse_rules(self.values.get("keyplan_rules")))
+            self.RulesInfo.Text = u"%d rules (%s)." % (count, u"your own" if custom else u"the defaults")
+        except keyplan.RuleError as error:
+            self.RulesInfo.Text = u"%s" % error
 
     def _setup(self, show):
         from System.Windows import Visibility
@@ -269,84 +257,42 @@ class StudioWindow(object):
             self._fill_setup()
             self.SetupPanel.Visibility = Visibility.Visible
             return
-        import json
-        for grid in (self.KeyRulesGrid, self.ScopeRulesGrid):
-            try:
-                grid.CommitEdit()
-                grid.CommitEdit()
-            except Exception:
-                pass
-        before = dict(self.values)
-        for key, name, strip in self.TEXT_BOXES:
-            text = getattr(self, name).Text or u""
-            self.values[key] = text.strip() if strip else text
-        heads = dict((kind, (getattr(self, name).Text or u"").strip())
-                     for kind, name in self.HEADING_BOXES)
-        self.values["headings"] = json.dumps(dict((k, v) for k, v in heads.items() if v))
-        rules = self._read_key_rules()
-        try:
-            keyplan.check_rules(rules)
-        except keyplan.RuleError as error:
-            self._alert(u"%s" % error)
-            return
-        self.values["keyplan_rules"] = keyplan.dump_rules(rules)
-        self.values["scope_rules"] = studio.dump_scope_rules(self._read_scope_rules())
+        changed = False
+        for key, box, strip in (("title_prefix", self.PrefixText, False),
+                                ("rev_param", self.RevText, True),
+                                ("area_param", self.AreaText, True)):
+            text = box.Text or u""
+            text = text.strip() if strip else text
+            if text != (self.values.get(key) or u""):
+                self.values[key] = text
+                changed = True
         self.SetupPanel.Visibility = Visibility.Collapsed
-        try:
-            path = self.revit["save_settings"](self.values)
-        except Exception as error:
-            self._alert(u"The setup could not be saved next to the LOD:\n%s" % error)
-            path = u""
-        if path:
-            self._status(u"Setup saved for this project: %s" % os.path.basename(path), "ok")
-        heads_changed = before.get("headings") != self.values.get("headings")
-        self.reload(read_lod=heads_changed)
+        if changed:
+            self.revit["save_settings"](self.values)
+            self.reload(read_lod=False)
 
-    def _key_rows(self):
-        """The Setup key plan table as row dicts (kept rules included)."""
-        rows = []
-        for row in self.key_table.Rows:
-            try:
-                rows.append({"parameter": u"%s" % row["parameter"], "on": u"%s" % row["on"],
-                             "also": u"%s" % row["also"], "off": u"%s" % row["off"],
-                             "always": bool(row["always"]) if u"%s" % row["always"] else False,
-                             "kept": False})
-            except Exception:
-                continue
-        return rows + [keyplan.rule_row(r) for r in getattr(self, "_kept", [])]
+    def on_rules(self, sender, args):
+        if self.revit["edit_rules"](self.values):
+            self._fill_setup()
+            self._fill_keys()
 
-    def on_key_read(self, sender, args):
-        name = self.TitleBlockCombo.SelectedItem
-        found = self.revit["yes_no"](u"%s" % name if name is not None else u"")
-        if not found:
-            self._alert(u"No placed title block found to read: put the title block on a sheet "
-                        u"first, or type the parameter names in the table.")
+    def on_rules_reset(self, sender, args):
+        if not (self.values.get("keyplan_rules") or u"").strip():
             return
-        rows = self._key_rows()
-        have = set(r["parameter"].strip().lower() for r in rows)
-        rows += [{"parameter": p, "on": u"", "also": u"", "off": u"", "always": False,
-                  "kept": False} for p in found if p.strip().lower() not in have]
-        self._fill_key_rules(rows)
+        if self._ask(u"Use the default key plan rules again (your own rules are dropped)?"):
+            self.values["keyplan_rules"] = u""
+            self.revit["save_settings"](self.values)
+            self._fill_setup()
+            self._fill_keys()
 
-    def seed_project(self):
-        """An LOD with no setup file yet: keep only the key plan rules of
-        parameters the title block has and the scope rules of scope boxes the
-        model has (KEZAD's rules mean nothing on another project)."""
-        name = self.values.get("title_block") or u""
-        found = self.revit["yes_no"](name)
-        rules = self._rules(quiet=True) or []
-        if found:
-            rows = keyplan.seed_rows(rules, found)
-            self.values["keyplan_rules"] = keyplan.dump_rules(
-                [r for r in (keyplan.row_rule(x) for x in rows) if r is not None])
-        boxes = set(n.lower() for _, n in self.revit["scope_boxes"]())
-        scope = [(w, b) for w, b in studio.parse_scope_rules(self.values.get("scope_rules"))
-                 if b.lower() in boxes]
-        self.values["scope_rules"] = studio.dump_scope_rules(scope)
-
-    def on_key_clear(self, sender, args):
-        if self._ask(u"Remove every key plan row?"):
-            self._fill_key_rules([])
+    def on_params(self, sender, args):
+        found = self.revit["sheet_parameters"]()
+        if found is None:
+            self._alert(u"Open a sheet in Revit first (close this window, open the sheet, "
+                        u"then open LOD Studio again).")
+            return
+        self._show("params", self.ParamsGrid,
+                   [studio.row(i, u"", p, k, v) for i, (p, k, v) in enumerate(found)])
 
     # ------------------------------------------------------------ loading
 
@@ -354,11 +300,7 @@ class StudioWindow(object):
         path = self.revit["pick_lod"](self.values.get("lod_path") or u"")
         if path:
             self.values["lod_path"] = path
-            self.values, found = self.revit["project_values"](self.values)
-            if not found:
-                self.seed_project()
             self.revit["save_settings"](self.values)
-            self._select_title_block()
             self.reload()
 
     def reload(self, read_lod=True):
@@ -370,7 +312,7 @@ class StudioWindow(object):
             self.table = None
             if path and os.path.isfile(path):
                 self._status(u"Reading %s with Excel..." % os.path.basename(path), "")
-                self.table, error = self.revit["read_lod"](path, self.headings())
+                self.table, error = self.revit["read_lod"](path)
                 if error:
                     self._alert(error)
         self._status(u"Reading the sheets and views...", "")
@@ -383,7 +325,6 @@ class StudioWindow(object):
                                                            len(self.table.by_number())), "ok")
 
     def _refresh_model(self):
-        self.configure_words()
         self.sheets = self.revit["sheets"]()
         self.sheet_list = self.revit["sheet_rows"]()
         self.views = self.revit["view_rows"]()
@@ -495,12 +436,11 @@ class StudioWindow(object):
                                               self.values.get("title_prefix") or u"")
         self._fill("views")
 
-    def _rules(self, quiet=False):
+    def _rules(self):
         try:
             return keyplan.parse_rules(self.values.get("keyplan_rules"))
         except keyplan.RuleError as error:
-            if not quiet:
-                self._alert(u"%s\n\nFix them in Setup > Key plans." % error)
+            self._alert(u"%s\n\nFix them in Setup > Key plan rules." % error)
             return None
 
     def _fill_keys(self):
@@ -513,9 +453,8 @@ class StudioWindow(object):
         self._fill("keys")
 
     def _fill_scope(self):
-        self.rows["scope"] = studio.scope_rows(
-            self.revit["plan_views"](), self.revit["scope_boxes"](),
-            studio.parse_scope_rules(self.values.get("scope_rules")))
+        self.rows["scope"] = studio.scope_rows(self.revit["plan_views"](),
+                                               self.revit["scope_boxes"]())
         self._fill("scope")
 
     def _fill_export(self):

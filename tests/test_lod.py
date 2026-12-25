@@ -359,12 +359,78 @@ def test_studio_window_names_are_in_the_xaml():
     with open(os.path.join(LIB, "lod", "window.xaml"), "rb") as f:
         xaml = f.read().decode("utf-8")
     import xml.dom.minidom
-    xml.dom.minidom.parseString(xaml.replace(u"<!--THEME-->", u"").encode("utf-8"))
+    xml.dom.minidom.parseString(xaml.replace(u"<!--PANELPRO-THEME-->", u"").encode("utf-8"))
     names = set(_re.findall(r'x:Name="(\w+)"', xaml))
     source = open(os.path.join(LIB, "lod", "window_ui.py")).read()
     listed = _re.search(r"NAMES = \(([^)]*)\)", source, _re.S).group(1)
     for name in _re.findall(r'"(\w+)"', listed):
         assert name in names, name
+
+
+def test_studio_window_takes_panelpro_theme_and_hides_two_tabs():
+    from lod import window_ui
+    xaml = window_ui.window_xaml(fonts=False)
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(xaml.encode("utf-8"))
+    keys = set(_re.findall(r'x:Key="(\w+)"', xaml))
+    for used in set(_re.findall(r"StaticResource (\w+)", xaml)):
+        assert used in keys, used
+    assert u"__FONTS__" not in xaml and u"PlateButton" in xaml
+    # Compare + sync and Scope boxes are hidden for now, tab order kept
+    for name in (u"CompareTabText", u"ScopeTabText"):
+        head = xaml[:xaml.index(u'x:Name="%s"' % name)]
+        opening = _re.findall(r"<TabItem[ >][^>]*>?", head)[-1]
+        assert u'Visibility="Collapsed"' in opening, name
+    assert window_ui.TAB_NAMES == ("create", "compare", "views", "keys", "scope", "export")
+
+
+# the Yes/No boxes of the title block KEZAD uses now (the user's screenshot, 2026-12-25)
+TITLE_BLOCK_NOW = [u"Building 1", u"Building 2", u"Elevation01/1", u"Elevation01/2", u"Elevation02/1",
+                   u"Elevation02/2", u"First Overall", u"GF & FF Part 01", u"GF & FF Part 02",
+                   u"Green Canopy", u"Ground Overall", u"Guard Room 1", u"Guard Room 2",
+                   u"No keyplan", u"North Sign", u"SECTION 8A", u"SECTION 6", u"SECTION 7A",
+                   u"SECTION 7B", u"SECTION 8B", u"Service Building", u"Service Building 2",
+                   u"Site Overall"]
+
+
+def test_key_plan_rules_cut_down_by_the_any_project_version_are_not_read(monkeypatch):
+    import sys
+    import types
+
+    class Config(object):
+        lod_path = u"C:/KEZAD/LOD.xlsx"
+        keyplan_rules = (u'[{"parameter": "No keyplan", "always": true}, '
+                         u'{"parameter": "North Sign", "always": true}]')
+
+        def get_option(self, key, default=None):
+            return getattr(self, key, default)
+
+    config, script = Config(), types.ModuleType("pyrevit.script")
+    script.get_config = lambda section: config
+    script.save_config = lambda: None
+    package = types.ModuleType("pyrevit")
+    package.script = script
+    monkeypatch.setitem(sys.modules, "pyrevit", package)
+    monkeypatch.setitem(sys.modules, "pyrevit.script", script)
+    from lod import settings
+    values = settings.load()
+    assert values["lod_path"] == u"C:/KEZAD/LOD.xlsx"           # the rest is kept
+    rules = keyplan.parse_rules(values["keyplan_rules"])
+    assert len(rules) == len(keyplan.DEFAULT_RULES)
+
+    sheets = [(1, u"01000", u"Main Building - Lighting Plan - Overall Ground Floor"),
+              (2, u"01001", u"Main Building - Lighting Plan - Overall First Floor"),
+              (3, u"01002", u"Main Building Tower 2 - Lighting Plan - 2nd Floor")]
+    now = dict((i, dict((p, 0) for p in TITLE_BLOCK_NOW)) for i, _, _ in sheets)
+    rows = studio.keyplan_rows(sheets, rules, now)
+    assert [r["c2"].split(u",")[0] for r in rows] == [u"Ground Overall", u"First Overall",
+                                                      u"Building 2"]
+    assert all(r["do"] and r["state"] == studio.WARN for r in rows)
+
+    values["keyplan_rules"] = u"[]"
+    settings.save(values)
+    assert settings.load()["keyplan_rules"] == u"[]"            # the user's own rules are saved
+    assert u"No keyplan" in config.keyplan_rules                 # the other copy is left alone
 
 
 def test_ordinals_and_close_views():
