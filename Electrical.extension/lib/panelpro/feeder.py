@@ -124,6 +124,14 @@ class FeederRow(object):
         else:
             self.status, self.state = u"Picked by hand", WARN
 
+    def mark_written(self):
+        """Revit now has this row's cable and breaker (one picked by hand is
+        locked, so Refresh keeps it)."""
+        self.now_size, self.now_type = self.size, self.type
+        self.now_breaker, self.now_device = self.breaker, self.device
+        self.locked = self.locked or self.manual
+        self.status, self.state = u"Written", OK
+
     @property
     def editable(self):
         return not is_main_name(self.panel)

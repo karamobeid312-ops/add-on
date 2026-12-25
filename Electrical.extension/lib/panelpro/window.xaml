@@ -198,7 +198,7 @@
         <DataGrid x:Name="PanelGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                   CanUserDeleteRows="False" SelectionMode="Single"
                   HorizontalScrollBarVisibility="Disabled"
-                  ToolTip="Tick the panels to work on (Shift-click a box or a panel name to tick every panel from the last one clicked); click a panel to preview it">
+                  ToolTip="Tick the panels to work on (Shift-click a box or a panel name to tick every panel from the last one clicked). Click a panel to pick the one to preview.">
           <DataGrid.Columns>
             <DataGridTemplateColumn Header="" Width="38" CellTemplate="{StaticResource TickBox}"/>
             <DataGridTextColumn Header="Panel" Binding="{Binding name}" Width="3*" IsReadOnly="True"
@@ -226,7 +226,7 @@
               <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12">
                 <Button x:Name="FillButton" DockPanel.Dock="Right" Content="Fill ticked panels"
                         Style="{StaticResource PrimaryButton}"
-                        ToolTip="Write what is ticked on the circuits of the ticked panels (one undo step)"/>
+                        ToolTip="Read the ticked panels not read yet, then write what is ticked on their circuits (one undo step)"/>
                 <TextBlock x:Name="FillInfo" Style="{StaticResource Muted}" VerticalAlignment="Center"
                            Margin="0,0,16,0"/>
               </DockPanel>
@@ -284,6 +284,11 @@
                       <DataGridTemplateColumn Header="Status" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
                     </DataGrid.Columns>
                   </DataGrid>
+                  <!-- in place of the table while the panel is not read -->
+                  <Border x:Name="PreviewEmpty" Style="{StaticResource Rail}" Padding="16,26" Visibility="Collapsed">
+                    <TextBlock x:Name="PreviewHint" Style="{StaticResource Muted}" TextAlignment="Center"
+                               FontSize="13.5"/>
+                  </Border>
 
                   <!-- the board after Fill, as a rating plate -->
                   <Border x:Name="BoardStrip" Style="{StaticResource Rail}" Margin="0,10,0,0" Visibility="Collapsed">
@@ -437,6 +442,17 @@
             </DockPanel>
           </TabItem>
         </TabControl>
+
+        <!-- reads the open tab's panels from Revit: nothing is read before -->
+        <Button x:Name="RefreshButton" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+                VerticalAlignment="Top" Margin="0,1,0,0"
+                ToolTip="Read the panels of this tab from Revit (F5). Nothing is read until you ask.">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                       VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
 
         <!-- setup, over the tabs -->
         <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#C4D7D9D5">
