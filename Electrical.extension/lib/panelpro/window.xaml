@@ -37,6 +37,52 @@
                 IsChecked="{Binding lock, UpdateSourceTrigger=PropertyChanged}"
                 IsEnabled="{Binding can}"/>
     </DataTemplate>
+    <Style x:Key="OptionTile" TargetType="CheckBox">
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="tile" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="10,8">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="box" Width="16" Height="16" CornerRadius="3" BorderThickness="1.5"
+                        BorderBrush="{StaticResource NoneBrush}" Background="{StaticResource CardBrush}"
+                        VerticalAlignment="Top" Margin="0,1,9,0">
+                  <Path x:Name="tick" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="White" StrokeThickness="2"
+                        Visibility="Collapsed" Margin="-1.5,-1.5,0,0"/>
+                </Border>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{TemplateBinding Content}" FontWeight="SemiBold"
+                             Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{TemplateBinding Tag}" FontSize="11" Margin="0,2,0,0"
+                             Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="tile" Property="Background" Value="{StaticResource HoverBrush}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="tile" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                <Setter TargetName="tile" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter TargetName="box" Property="Background" Value="{StaticResource AccentBrush}"/>
+                <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="tile" Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="StepNumber" TargetType="Border">
       <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
       <Setter Property="CornerRadius" Value="9"/>
@@ -154,28 +200,43 @@
                            TextWrapping="Wrap"/>
               </DockPanel>
               <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">
-                <DockPanel>
-                  <TextBlock Text="WHAT TO FILL" Style="{StaticResource SectionTitle}"
-                             VerticalAlignment="Center" Margin="0,0,16,0"/>
-                  <WrapPanel VerticalAlignment="Center">
-                    <CheckBox x:Name="NameBox" Content="Load Name" FontWeight="SemiBold" Margin="0,3,18,3"
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,8">
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center"
+                               Text="Click a card to turn it on or off"/>
+                    <TextBlock Text="SCHEDULE PARAMETERS" Style="{StaticResource SectionTitle}" Margin="0"/>
+                  </DockPanel>
+                  <UniformGrid Rows="1" Columns="5" Margin="0,0,-8,0">
+                    <CheckBox x:Name="NameBox" Style="{StaticResource OptionTile}" Content="Load Name"
+                              Tag="Room number + name"
                               ToolTip="Room &quot;number name&quot; of the fixtures, from the arch link"/>
-                    <CheckBox x:Name="LoadsBox" Content="Load types" FontWeight="SemiBold" Margin="0,3,18,3"
+                    <CheckBox x:Name="LoadsBox" Style="{StaticResource OptionTile}" Content="Load types"
+                              Tag="Type, Nos, W per unit"
                               ToolTip="Load1-6 Type / Nos / W per unit"/>
-                    <CheckBox x:Name="DfBox" Content="Demand factor" FontWeight="SemiBold" Margin="0,3,18,3"
+                    <CheckBox x:Name="DfBox" Style="{StaticResource OptionTile}" Content="Demand factor"
+                              Tag="D.F per load type"
                               ToolTip="D.F of each load type, from Setup"/>
-                    <CheckBox x:Name="WiringBox" Content="Wiring" FontWeight="SemiBold" Margin="0,3,18,3"
+                    <CheckBox x:Name="WiringBox" Style="{StaticResource OptionTile}" Content="Wiring"
+                              Tag="MCB, wire, earth, type"
                               ToolTip="MCB, wire / earth size, wire rating, wire type, circuit type"/>
-                    <CheckBox x:Name="LayoutBox" Content="Spares + spaces" FontWeight="SemiBold" Margin="0,3,8,3"
+                    <CheckBox x:Name="LayoutBox" Style="{StaticResource OptionTile}" Content="Spares + spaces"
+                              Tag="10 % spares, board size"
                               ToolTip="10 % spares, the rest of the board as spaces, board size 12 to 42 ways"/>
-                    <TextBlock Text="(" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="RcdBox" Content="RCD sections" Margin="2,3,10,3"
-                              ToolTip="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized"/>
-                    <CheckBox x:Name="BalanceBox" Content="Phase balancing" Margin="0,3,2,3"
-                              ToolTip="Three phase boards only"/>
-                    <TextBlock Text=")" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                  </WrapPanel>
-                </DockPanel>
+                  </UniformGrid>
+                  <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="BOARD LAYOUT" Width="110" VerticalAlignment="Center"
+                               FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}"
+                               ToolTip="These need Spares + spaces turned on"/>
+                    <UniformGrid Rows="1" Columns="2" HorizontalAlignment="Left" Width="440">
+                      <CheckBox x:Name="RcdBox" Style="{StaticResource OptionTile}" Content="RCD sections"
+                                Tag="Lighting + FCU 100 mA, power 30 mA"
+                                ToolTip="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized (needs Spares + spaces)"/>
+                      <CheckBox x:Name="BalanceBox" Style="{StaticResource OptionTile}" Content="Phase balancing"
+                                Tag="Three phase boards only"
+                                ToolTip="Three phase boards only (needs Spares + spaces)"/>
+                    </UniformGrid>
+                  </DockPanel>
+                </StackPanel>
               </Border>
               <Grid>
                 <Border Style="{StaticResource Card}">
