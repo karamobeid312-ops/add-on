@@ -10,12 +10,13 @@ DEFAULTS = {
     "area_param": "",           # sheet parameter for 'Area/Building References' ('' = none)
     "title_block": "",          # 'Family : Type' of the title block for new sheets
     "keyplan_rules": "",        # JSON list of key plan rules ('' = the default rules)
-    "rev_issues": "",
-    "scope_rules": "",          # JSON [[words, scope box]] ('' = the defaults)
-    "buildings": "Parking, Service, Substation, Guard Room",   # Place Views words
-    "numbered": "Tower, Block, Zone",
-    "headings": "",             # JSON {kind: LOD column heading} set by hand           # JSON {model: {issues back (1 = newest): Revit revision id}}
+    "rev_issues": "",           # JSON {model: {issues back (1 = newest): Revit revision id}}
 }
+
+# The any-project version (December 2026) saved cut-down key plan rules under
+# "keyplan_rules" (only No keyplan and North Sign left), so nothing changed with
+# the sheet name. KEZAD's rules have their own option: that copy is never read.
+OPTIONS = {"keyplan_rules": "kezad_keyplan_rules"}
 
 
 def _config():
@@ -34,7 +35,7 @@ def load():
     try:
         cfg = _config()
         for key, default in DEFAULTS.items():
-            values[key] = _coerce(key, cfg.get_option(key, default))
+            values[key] = _coerce(key, cfg.get_option(OPTIONS.get(key, key), default))
     except Exception:
         pass
     return values
@@ -44,5 +45,5 @@ def save(values):
     from pyrevit import script
     cfg = _config()
     for key in DEFAULTS:
-        setattr(cfg, key, values[key])
+        setattr(cfg, OPTIONS.get(key, key), values[key])
     script.save_config()

@@ -187,7 +187,10 @@ def apply_keyplan(doc, sheet, values):
     for name, value in values:
         targets = [e for e in found if e.LookupParameter(name) is not None]
         if not targets:
-            problems.append((sheet, name, "not on the title block or key plan"))
+            # a picture this title block does not have is off already: only
+            # one that should be on (or a text) is worth reporting
+            if value is not False:
+                problems.append((sheet, name, "not on the title block or key plan"))
             continue
         why = None
         for e in targets:
@@ -225,7 +228,15 @@ def parameters_on(doc, sheet):
         for p in e.Parameters:
             d = p.Definition
             if p.StorageType == StorageType.Integer:
-                yes_no = _is_yes_no(p)
+                try:
+                    from Autodesk.Revit.DB import SpecTypeId
+                    yes_no = d.GetDataType() == SpecTypeId.Boolean.YesNo
+                except Exception:
+                    try:
+                        from Autodesk.Revit.DB import ParameterType
+                        yes_no = d.ParameterType == ParameterType.YesNo
+                    except Exception:
+                        yes_no = False
                 kind = u"Yes/No" if yes_no else u"Integer"
             elif p.StorageType == StorageType.String:
                 kind = u"Text"
@@ -234,98 +245,6 @@ def parameters_on(doc, sheet):
             rows.append((label, d.Name, kind, param_text(e, d.Name), p.IsReadOnly))
     rows.sort(key=lambda r: (r[0], r[2] != u"Yes/No", r[1].lower()))
     return rows
-
-
-def _is_yes_no(p):
-    """True for a Yes/No parameter, on every Revit version and Python engine
-    (ForgeTypeId '==' is not reliable under every engine, so the type id text
-    is compared too; last resort: an integer whose value reads Yes / No)."""
-    try:
-        if p.StorageType != StorageType.Integer:
-            return False
-    except Exception:
-        return False
-    d = p.Definition
-    try:
-        from Autodesk.Revit.DB import SpecTypeId
-        kind = d.GetDataType()
-        yes_no = SpecTypeId.Boolean.YesNo
-        try:
-            if kind.Equals(yes_no):
-                return True
-        except Exception:
-            pass
-        if u"%s" % kind.TypeId and (u"%s" % kind.TypeId).split(u"-")[0] == \
-                (u"%s" % yes_no.TypeId).split(u"-")[0]:
-            return True
-        if u"spec.bool" in (u"%s" % kind.TypeId).lower():
-            return True
-    except Exception:
-        pass
-    try:
-        from Autodesk.Revit.DB import ParameterType
-        if d.ParameterType == ParameterType.YesNo:
-            return True
-    except Exception:
-        pass
-    try:
-        return (u"%s" % p.AsValueString()).strip().lower() in (u"yes", u"no")
-    except Exception:
-        return False
-
-
-def _yes_no_names(element):
-    names = []
-    for p in element.Parameters:
-        try:
-            if _is_yes_no(p) and p.Definition.Name not in names:
-                names.append(p.Definition.Name)
-        except Exception:
-            continue
-    return names
-
-
-def title_block_yes_no(doc, label=u""):
-    """Names of the Yes/No parameters (instance and type) of every placed
-    title block, together; [] when no title block is placed. `label`
-    ('Family : Type') is kept for the callers."""
-    placed = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks)
-                  .WhereElementIsNotElementType())
-    if not placed:
-        return []
-
-    def label_of(tb):
-        try:
-            return u"%s : %s" % (tb.Symbol.FamilyName, _name(tb.Symbol))
-        except Exception:
-            return u""
-
-    def family_of(tb):
-        try:
-            return tb.Symbol.FamilyName
-        except Exception:
-            return u""
-
-    family = label.split(u" : ")[0] if label else u""
-    order = ([tb for tb in placed if label and label_of(tb) == label] +
-             [tb for tb in placed if family and family_of(tb) == family] + placed)
-    # every placed title block (a model can hold other types with fewer
-    # Yes/No boxes): the names of all of them together, instance + type
-    seen, names, symbols = set(), [], set()
-    for tb in order:
-        key = id_int(tb.Id)
-        if key in seen:
-            continue
-        seen.add(key)
-        names += [n for n in _yes_no_names(tb) if n not in names]
-        try:
-            sym = id_int(tb.Symbol.Id)
-            if sym not in symbols:
-                symbols.add(sym)
-                names += [n for n in _yes_no_names(tb.Symbol) if n not in names]
-        except Exception:
-            pass
-    return sorted(names, key=lambda n: n.lower())
 
 
 def selected_sheets(doc, uidoc):

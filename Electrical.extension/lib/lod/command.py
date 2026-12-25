@@ -606,7 +606,7 @@ def edit_settings():
 
 # ------------------------------------------------------------ LOD Studio
 
-def _studio_read_lod(path, headings=None):
+def _studio_read_lod(path):
     try:
         sheets = excel.read_sheets(path)
     except excel.ExcelMissing as error:
@@ -614,23 +614,9 @@ def _studio_read_lod(path, headings=None):
     except Exception as error:
         return None, u"Could not read %s:\n%s" % (os.path.basename(path), error)
     try:
-        return pick_sheet(sheets, headings), None
+        return pick_sheet(sheets), None
     except NoTable as error:
-        return None, u"%s\n\nIf the LOD's headings are different, type them in Setup > General." % error
-
-
-def _studio_values():
-    """User settings with the LOD's project setup file on top."""
-    from lod import project
-    return project.merged(settings.load(), settings.load().get("lod_path"))[0]
-
-
-def _studio_save(values):
-    """Save the settings for this user and, next to the LOD, for the project.
-    Returns the project file path ('' when no LOD is picked)."""
-    from lod import project
-    settings.save(values)
-    return project.save(values.get("lod_path"), values)
+        return None, u"%s" % error
 
 
 def _studio_pick_lod(current):
@@ -680,7 +666,6 @@ def _studio_edit_rules(values):
 
 def studio():
     """LOD Studio: every LOD tool in one window."""
-    from lod import project as lod_project
     doc = _doc()
     if doc is None:
         return
@@ -691,24 +676,20 @@ def studio():
     except Exception:
         pass
     callbacks = {
-        "settings": _studio_values,
-        "save_settings": _studio_save,
-        "project_values": lambda values: lod_project.merged(
-            values, values.get("lod_path")),
-        "setup_file": lambda lod: lod_project.path_for(lod),
-        "yes_no": lambda label: revit_lod.title_block_yes_no(doc, label),
+        "settings": settings.load,
+        "save_settings": settings.save,
         "pick_lod": _studio_pick_lod,
         "read_lod": _studio_read_lod,
-        "sheets": lambda: revit_lod.sheets(doc, _studio_values()["rev_param"],
-                                           _studio_values()["area_param"]),
+        "sheets": lambda: revit_lod.sheets(doc, settings.load()["rev_param"],
+                                           settings.load()["area_param"]),
         "sheet_rows": lambda: revit_lod.sheet_rows(doc),
         "view_rows": lambda: revit_lod.view_rows(doc),
         "keyplan_now": lambda params: revit_lod.keyplan_now(doc, params),
         "title_blocks": lambda: revit_lod.title_blocks(doc),
         "create": lambda items, tb, fn: revit_lod.create_sheets(
-            doc, items, tb, _studio_values()["rev_param"], _studio_values()["area_param"], fn),
+            doc, items, tb, settings.load()["rev_param"], settings.load()["area_param"], fn),
         "apply": lambda changes: revit_lod.apply_changes(
-            doc, changes, _studio_values()["rev_param"], _studio_values()["area_param"]),
+            doc, changes, settings.load()["rev_param"], settings.load()["area_param"]),
         "place": lambda pairs: _studio_place(doc, pairs),
         "revisions": lambda: revit_lod.revisions(doc),
         "scope_boxes": lambda: revit_lod.scope_boxes(doc),
