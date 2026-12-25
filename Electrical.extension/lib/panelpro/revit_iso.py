@@ -65,16 +65,17 @@ def _layout(board, circuits, boxes):
     return plan, rows
 
 
-def read(board, values, boxes=None):
+def read(board, values, boxes=None, progress=None):
     """BoardIso of a board: its circuits' RCD sections (as PanelPro lays them
     out) and its main breaker. A board whose sections are mixed gets the
-    layout it would be given first (iso.layout), shown before writing."""
+    layout it would be given first (iso.layout), shown before writing.
+    progress(done, total) is called before each circuit."""
     element = board.element
     per_way = revit_spares._per_way(element)
     last_slot = revit_spares._max_slots(element)
     main = _main_text(element)
     layout = None
-    circuits = revit_desc.read(element, board.systems, [], values)
+    circuits = revit_desc.read(element, board.systems, [], values, progress)
     try:
         from panelpro import settings
         types = settings.load_types()
@@ -387,14 +388,17 @@ def write_board(doc, board, iso):
     return text, isolator.OK
 
 
-def write(doc, items):
+def write(doc, items, progress=None):
     """Write [(board, BoardIso)] in one undo step; a board Revit refuses is
-    left as it was. Returns [(panel, what, result, state)]."""
+    left as it was. Returns [(panel, what, result, state)]. progress(done,
+    total, text) is called before each board and before Revit saves."""
     results = []
     t = Transaction(doc, "PanelPro: isolator and RCD")
     t.Start()
     try:
-        for board, iso in items:
+        for i, (board, iso) in enumerate(items):
+            if progress is not None:
+                progress(i, len(items), u"Writing %s (%d of %d)..." % (board.name, i + 1, len(items)))
             sub = SubTransaction(doc)
             sub.Start()
             try:
@@ -408,12 +412,14 @@ def write(doc, items):
                     iso.layout = None
                 sub.Commit()
                 iso.written = (text, state)
-                results.append((board.name, u"Isolator + RCD", text, state))
+                results.append((board.name, u"RCD labels", text, state))
             except Exception as error:
                 sub.RollBack()
                 iso.written = (u"Not written: %s" % error, isolator.BAD)
-                results.append((board.name, u"Isolator + RCD", u"Not written: %s" % error,
+                results.append((board.name, u"RCD labels", u"Not written: %s" % error,
                                 isolator.BAD))
+        if progress is not None:
+            progress(len(items), len(items), u"Saving the changes in Revit...")
         t.Commit()
     except Exception:
         t.RollBack()

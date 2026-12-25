@@ -1,140 +1,217 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PanelPro" Width="1220" Height="780" MinWidth="960" MinHeight="560"
-        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
-        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+        Title="PanelPro" Width="1280" Height="820" MinWidth="1120" MinHeight="600"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="13"
+        FontFamily="__FONTS__#Barlow, Segoe UI" Background="#FFD7D9D5" Foreground="#FF23282B"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <!-- No event attributes and no x:Class: XamlReader cannot bind them, so
-       window_ui.py wires the events and puts the shared theme in place of
-       the THEME marker. -->
+       window_ui.py wires the events and puts PanelPro's theme (theme.xaml,
+       the "Nameplate" look) in place of the THEME marker. -->
   <Window.Resources>
-<!--THEME-->
+<!--PANELPRO-THEME-->
+    <!-- status of a row: a small lamp and its text -->
     <DataTemplate x:Key="StatusChip">
-      <Border x:Name="chip" Style="{StaticResource Chip}">
-        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis"/>
-      </Border>
+      <StackPanel Orientation="Horizontal">
+        <Rectangle x:Name="lamp" Width="8" Height="8" RadiusX="1" RadiusY="1" Margin="0,0,8,0"
+                   VerticalAlignment="Center" Fill="{StaticResource NoneBrush}"/>
+        <TextBlock x:Name="txt" Text="{Binding status}" VerticalAlignment="Center"
+                   Foreground="{StaticResource NoneTextBrush}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding state}" Value="ok">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource OkBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkTextBrush}"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding state}" Value="warn">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource WarnBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnTextBrush}"/>
+          <Setter TargetName="txt" Property="FontFamily" Value="{StaticResource SemiFont}"/>
+          <Setter TargetName="txt" Property="FontWeight" Value="SemiBold"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding state}" Value="bad">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource BadBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadTextBrush}"/>
+          <Setter TargetName="txt" Property="FontFamily" Value="{StaticResource SemiFont}"/>
+          <Setter TargetName="txt" Property="FontWeight" Value="SemiBold"/>
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
+    <!-- circuit number with its phase colour (R / Y / B) -->
+    <DataTemplate x:Key="CktCell">
+      <StackPanel Orientation="Horizontal">
+        <Rectangle x:Name="ph" Width="4" Height="16" RadiusX="1" RadiusY="1" Margin="0,0,8,0"
+                   VerticalAlignment="Center" Fill="Transparent"/>
+        <TextBlock Text="{Binding number}" VerticalAlignment="Center"
+                   FontFamily="{StaticResource SemiFont}" FontWeight="SemiBold"/>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding phase}" Value="R">
+          <Setter TargetName="ph" Property="Fill" Value="{StaticResource PhaseRBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding phase}" Value="Y">
+          <Setter TargetName="ph" Property="Fill" Value="{StaticResource PhaseYBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding phase}" Value="B">
+          <Setter TargetName="ph" Property="Fill" Value="{StaticResource PhaseBBrush}"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <!-- tick of a panel; the row clicked last gets a black bar on its left -->
     <DataTemplate x:Key="TickBox">
-      <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
-                IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"/>
+      <Grid>
+        <Rectangle x:Name="selbar" Width="4" HorizontalAlignment="Left" Margin="-10,-6,0,-6"
+                   Fill="{StaticResource BlackBrush}" Visibility="Hidden"/>
+        <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                  IsChecked="{Binding write, UpdateSourceTrigger=PropertyChanged}"/>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+          <Setter TargetName="selbar" Property="Visibility" Value="Visible"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
     </DataTemplate>
     <DataTemplate x:Key="LockBox">
       <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
                 IsChecked="{Binding lock, UpdateSourceTrigger=PropertyChanged}"
                 IsEnabled="{Binding can}"/>
     </DataTemplate>
-    <Style x:Key="StepNumber" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-      <Setter Property="CornerRadius" Value="9"/>
-      <Setter Property="Width" Value="18"/>
-      <Setter Property="Height" Value="18"/>
-      <Setter Property="Margin" Value="0,0,7,0"/>
-    </Style>
-    <Style x:Key="StepNumberText" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#FFFFFFFF"/>
-      <Setter Property="FontSize" Value="10.5"/>
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="HorizontalAlignment" Value="Center"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style x:Key="FieldLabel" TargetType="TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-      <Setter Property="Margin" Value="0,6,0,2"/>
-    </Style>
-    <Style x:Key="BoxHint" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-      <Setter Property="FontSize" Value="11"/>
-      <Setter Property="Margin" Value="22,0,0,8"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
   </Window.Resources>
 
-  <DockPanel>
-    <!-- header -->
-    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
-      <DockPanel>
-        <Border Style="{StaticResource Badge}">
-          <TextBlock Text="PP" Style="{StaticResource BadgeText}"/>
-        </Border>
-        <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..."
-                Style="{StaticResource SmallButton}" VerticalAlignment="Center" Margin="12,0,0,0"
-                ToolTip="D.F of each load type, how rooms are written"/>
-        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}"
-                   TextAlignment="Right" VerticalAlignment="Center"/>
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="PanelPro" Style="{StaticResource HeaderTitle}"/>
-          <TextBlock Text="Fill panel schedules and size panel feeders"
-                     Style="{StaticResource HeaderSub}"/>
-        </StackPanel>
-      </DockPanel>
+  <DockPanel x:Name="Root">
+    <!-- nameplate -->
+    <Border DockPanel.Dock="Top" Margin="14,12,14,0" Background="{StaticResource BlackBrush}"
+            CornerRadius="3" Padding="4" SnapsToDevicePixels="True">
+      <Border BorderBrush="{StaticResource PlateLineBrush}" BorderThickness="1" CornerRadius="2" MinHeight="58">
+        <DockPanel LastChildFill="False">
+          <!-- first, so it keeps its room when the window is narrow -->
+          <Button x:Name="SetupButton" DockPanel.Dock="Right" Style="{StaticResource PlateButton}"
+                  VerticalAlignment="Center" Margin="0,0,14,0"
+                  ToolTip="D.F of each load type, how rooms are written, ring circuits">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                         VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Text="Setup" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="14,0,22,0" VerticalAlignment="Center">
+            <Viewbox Width="30" Height="30" VerticalAlignment="Center">
+              <Canvas Width="24" Height="24">
+                <Path Data="M 7.5,3 L 16.5,3 Q 18,3 18,4.5 L 18,19.5 Q 18,21 16.5,21 L 7.5,21 Q 6,21 6,19.5 L 6,4.5 Q 6,3 7.5,3 Z M 8.8,8 L 15.2,8 M 8.8,12 L 15.2,12 M 8.8,16 L 12.4,16"
+                      Stroke="{StaticResource PlateTextBrush}" StrokeThickness="1.6"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              </Canvas>
+            </Viewbox>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="PanelPro" FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold"
+                         FontSize="23" Foreground="{StaticResource PlateTextBrush}"/>
+              <TextBlock Text="Panel schedules and feeder sizing" FontSize="12.5" Margin="0,-3,0,0"
+                         Foreground="{StaticResource PlateMutedBrush}"/>
+            </StackPanel>
+          </StackPanel>
+          <Border DockPanel.Dock="Left" Style="{StaticResource PlateField}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Model" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="ModelText" Style="{StaticResource PlateValue}" MaxWidth="300"/>
+            </StackPanel>
+          </Border>
+          <Border DockPanel.Dock="Left" Style="{StaticResource PlateField}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Links" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="LinksText" Style="{StaticResource PlateValue}" MaxWidth="200"/>
+            </StackPanel>
+          </Border>
+          <Border DockPanel.Dock="Left" Style="{StaticResource PlateField}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Panels ticked" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="PlateTicked" Style="{StaticResource PlateValue}"/>
+            </StackPanel>
+          </Border>
+          <Border DockPanel.Dock="Left" Style="{StaticResource PlateField}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Circuits" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="PlateCircuits" Style="{StaticResource PlateValue}"/>
+            </StackPanel>
+          </Border>
+        </DockPanel>
+      </Border>
     </Border>
 
-    <!-- footer: status and Close; each tab has its own button -->
-    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
-      <DockPanel LastChildFill="True">
-        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0"
-                   Fill="{StaticResource NoneBrush}"/>
-          <TextBlock x:Name="StatusText" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
-        </StackPanel>
+    <!-- status bar: lamp, what is happening, and the progress line while
+         reading or writing -->
+    <Grid DockPanel.Dock="Bottom" Background="{StaticResource StatusBarBrush}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="3"/>
+        <RowDefinition Height="32"/>
+      </Grid.RowDefinitions>
+      <Border Grid.Row="0" Height="1" VerticalAlignment="Top" Background="#FFB3B8B4"/>
+      <ProgressBar x:Name="RunBar" Grid.Row="0" Visibility="Collapsed"/>
+      <DockPanel Grid.Row="1" Margin="16,0,10,0">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Style="{StaticResource QuietButton}"
+                VerticalAlignment="Center"/>
+        <TextBlock x:Name="RunText" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,18,0"
+                   FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold" FontSize="13.5"
+                   Foreground="{StaticResource BlackBrush}" Visibility="Collapsed"/>
+        <Ellipse x:Name="StatusDot" Width="9" Height="9" Margin="0,0,9,0" VerticalAlignment="Center"
+                 Fill="{StaticResource NoneBrush}"/>
+        <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   FontSize="12.5" Foreground="#FF454C50"/>
       </DockPanel>
-    </Border>
+    </Grid>
 
-    <Grid>
+    <Grid x:Name="Body" Margin="14,12,14,0">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="330"/>
+        <ColumnDefinition Width="322"/>
+        <ColumnDefinition Width="16"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
 
       <!-- the panels, ticked for every tab -->
-      <Border Grid.Column="0" Background="{StaticResource BarBrush}"
-              BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0" Padding="10">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="PANELS" Style="{StaticResource SectionTitle}"/>
-          <TextBox x:Name="SearchText" DockPanel.Dock="Top" Margin="0,6,0,6"
-                   ToolTip="Search panels by name"/>
-          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-            <TextBlock Text="Floor" Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
-            <CheckBox x:Name="AllBox" DockPanel.Dock="Right" Content="All" VerticalAlignment="Center"
-                      Margin="10,0,0,0" ToolTip="Tick or untick every panel shown"/>
-            <ComboBox x:Name="FloorCombo"/>
-          </DockPanel>
-          <TextBlock x:Name="PanelCount" DockPanel.Dock="Bottom" Style="{StaticResource Muted}"
-                     Margin="0,6,0,0" TextWrapping="Wrap"/>
-          <DataGrid x:Name="PanelGrid" AutoGenerateColumns="False" CanUserAddRows="False"
-                    CanUserDeleteRows="False" SelectionMode="Single"
-                    GridLinesVisibility="Horizontal" HeadersVisibility="Column"
-                    HorizontalScrollBarVisibility="Disabled"
-                    ToolTip="Tick the panels to work on; click a panel to preview it">
-            <DataGrid.Columns>
-              <DataGridTemplateColumn Header="" Width="30" CellTemplate="{StaticResource TickBox}"/>
-              <DataGridTextColumn Header="Panel" Binding="{Binding name}" Width="3*" IsReadOnly="True"/>
-              <DataGridTextColumn Header="Floor" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
-              <DataGridTextColumn Header="Ckts" Binding="{Binding count}" Width="44" IsReadOnly="True"/>
-            </DataGrid.Columns>
-          </DataGrid>
+      <DockPanel Grid.Column="0">
+        <TextBlock DockPanel.Dock="Top" Text="Panels" Style="{StaticResource SectionTitle}" Margin="0,2,0,8"/>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+          <TextBox x:Name="SearchText" MinHeight="34" Padding="28,0,8,0" ToolTip="Search panels by name"/>
+          <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="11,0,0,0"
+                     VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False"
+                     Foreground="{StaticResource MutedBrush}"/>
+          <TextBlock Text="Search panels" Margin="35,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                     Foreground="#FF7A8286">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Text, ElementName=SearchText}" Value="">
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </Grid>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <CheckBox x:Name="AllBox" DockPanel.Dock="Right" Content="All" VerticalAlignment="Center"
+                    Margin="12,0,0,0" FontFamily="{StaticResource SemiFont}" FontWeight="SemiBold"
+                    ToolTip="Tick or untick every panel shown"/>
+          <ComboBox x:Name="FloorCombo" MinHeight="34" ToolTip="Show the panels of one floor"/>
         </DockPanel>
-      </Border>
+        <TextBlock x:Name="PanelCount" DockPanel.Dock="Bottom" Style="{StaticResource Muted}"
+                   Margin="2,8,0,12" FontSize="12.5"/>
+        <DataGrid x:Name="PanelGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                  CanUserDeleteRows="False" SelectionMode="Single"
+                  HorizontalScrollBarVisibility="Disabled"
+                  ToolTip="Tick the panels to work on (Shift-click a box or a panel name to tick every panel from the last one clicked). Click a panel to pick the one to preview.">
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Header="" Width="38" CellTemplate="{StaticResource TickBox}"/>
+            <DataGridTextColumn Header="Panel" Binding="{Binding name}" Width="3*" IsReadOnly="True"
+                                ElementStyle="{StaticResource StrongCell}"/>
+            <DataGridTextColumn Header="Floor" Binding="{Binding floor}" Width="2*" IsReadOnly="True"/>
+            <DataGridTextColumn Header="Ckts" Binding="{Binding count}" Width="52" IsReadOnly="True"
+                                ElementStyle="{StaticResource NumCell}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
 
-      <Grid Grid.Column="1">
-        <TabControl x:Name="Steps" Padding="10">
+      <Grid Grid.Column="2">
+        <TabControl x:Name="Steps">
           <!-- 1: fill -->
           <TabItem>
             <TabItem.Header>
@@ -142,64 +219,120 @@
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
                 </Border>
-                <TextBlock Text="Fill" VerticalAlignment="Center"/>
+                <TextBlock Text="Fill" Style="{StaticResource TabText}"/>
               </StackPanel>
             </TabItem.Header>
             <DockPanel>
-              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12">
                 <Button x:Name="FillButton" DockPanel.Dock="Right" Content="Fill ticked panels"
                         Style="{StaticResource PrimaryButton}"
-                        ToolTip="Write what is ticked on the circuits of the ticked panels (one undo step)"/>
+                        ToolTip="Read the ticked panels not read yet, then write what is ticked on their circuits (one undo step)"/>
                 <TextBlock x:Name="FillInfo" Style="{StaticResource Muted}" VerticalAlignment="Center"
-                           TextWrapping="Wrap"/>
+                           Margin="0,0,16,0"/>
               </DockPanel>
-              <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,10">
-                <DockPanel>
-                  <TextBlock Text="WHAT TO FILL" Style="{StaticResource SectionTitle}"
-                             VerticalAlignment="Center" Margin="0,0,16,0"/>
-                  <WrapPanel VerticalAlignment="Center">
-                    <CheckBox x:Name="NameBox" Content="Load Name" FontWeight="SemiBold" Margin="0,3,18,3"
-                              ToolTip="Room &quot;number name&quot; of the fixtures, from the arch link"/>
-                    <CheckBox x:Name="LoadsBox" Content="Load types" FontWeight="SemiBold" Margin="0,3,18,3"
-                              ToolTip="Load1-6 Type / Nos / W per unit"/>
-                    <CheckBox x:Name="DfBox" Content="Demand factor" FontWeight="SemiBold" Margin="0,3,18,3"
-                              ToolTip="D.F of each load type, from Setup"/>
-                    <CheckBox x:Name="WiringBox" Content="Wiring" FontWeight="SemiBold" Margin="0,3,18,3"
-                              ToolTip="MCB, wire / earth size, wire rating, wire type, circuit type"/>
-                    <CheckBox x:Name="LayoutBox" Content="Spares + spaces" FontWeight="SemiBold" Margin="0,3,8,3"
-                              ToolTip="10 % spares, the rest of the board as spaces, board size 12 to 42 ways"/>
-                    <TextBlock Text="(" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="RcdBox" Content="RCD sections" Margin="2,3,10,3"
-                              ToolTip="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized"/>
-                    <CheckBox x:Name="BalanceBox" Content="Phase balancing" Margin="0,3,2,3"
-                              ToolTip="Three phase boards only"/>
-                    <TextBlock Text=")" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
-                  </WrapPanel>
-                </DockPanel>
-              </Border>
-              <Grid>
-                <Border Style="{StaticResource Card}">
-                  <DockPanel>
-                    <TextBlock x:Name="PreviewTitle" DockPanel.Dock="Top" Text="PREVIEW"
-                               Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
-                    <TextBlock x:Name="BoardText" DockPanel.Dock="Bottom" Style="{StaticResource Muted}"
-                               TextWrapping="Wrap" Margin="0,8,0,0"/>
-                    <DataGrid x:Name="PreviewGrid" AutoGenerateColumns="False" CanUserAddRows="False"
-                              CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
-                              GridLinesVisibility="Horizontal" HeadersVisibility="Column"
-                              HorizontalScrollBarVisibility="Disabled">
-                      <DataGrid.Columns>
-                        <DataGridTextColumn Header="Ckt" Binding="{Binding number}" Width="48"/>
-                        <DataGridTextColumn Header="Load Name" Binding="{Binding name}" Width="3*"/>
-                        <DataGridTextColumn Header="Type" Binding="{Binding type}" Width="2*"/>
-                        <DataGridTextColumn Header="D.F" Binding="{Binding df}" Width="42"/>
-                        <DataGridTextColumn Header="MCB" Binding="{Binding mcb}" Width="46"/>
-                        <DataGridTemplateColumn Header="Status" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
-                      </DataGrid.Columns>
-                    </DataGrid>
+              <ScrollViewer x:Name="FillScroll" VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="0,0,6,0">
+                  <TextBlock Text="Schedule parameters" Style="{StaticResource SectionTitle}"/>
+                  <Border Style="{StaticResource Rail}">
+                    <UniformGrid Rows="1" Columns="5">
+                      <CheckBox x:Name="NameBox" Style="{StaticResource OptionTile}" Content="Load Name"
+                                ToolTip="Room &quot;number name&quot; of the fixtures, from the arch link"/>
+                      <CheckBox x:Name="LoadsBox" Style="{StaticResource OptionTile}" Content="Load types"
+                                ToolTip="Load1-6 Type / Nos / W per unit"/>
+                      <CheckBox x:Name="DfBox" Style="{StaticResource OptionTile}" Content="Demand factor"
+                                ToolTip="D.F of each load type, from Setup"/>
+                      <CheckBox x:Name="WiringBox" Style="{StaticResource OptionTile}" Content="Wiring"
+                                ToolTip="MCB, wire / earth size, wire rating, wire type, circuit type"/>
+                      <CheckBox x:Name="LayoutBox" Style="{StaticResource OptionTile}" Content="Spares + spaces"
+                                BorderThickness="0"
+                                ToolTip="10 % spares, the rest of the board as spaces, board size 12 to 42 ways"/>
+                    </UniformGrid>
+                  </Border>
+                  <DockPanel Margin="0,8,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="Board layout" Width="110" VerticalAlignment="Center"
+                               Foreground="{StaticResource MutedBrush}" FontFamily="{StaticResource MediumFont}"
+                               FontWeight="Medium" ToolTip="These need Spares + spaces turned on"/>
+                    <Border Style="{StaticResource Rail}" Width="400" HorizontalAlignment="Left">
+                      <UniformGrid Rows="1" Columns="2">
+                        <CheckBox x:Name="RcdBox" Style="{StaticResource OptionTile}" Content="RCD sections"
+                                  ToolTip="Lighting + FCU on 100 mA, power on 30 mA, RCCB sized (needs Spares + spaces)"/>
+                        <CheckBox x:Name="BalanceBox" Style="{StaticResource OptionTile}" Content="Phase balancing"
+                                  BorderThickness="0" ToolTip="Three phase boards only (needs Spares + spaces)"/>
+                      </UniformGrid>
+                    </Border>
                   </DockPanel>
-                </Border>
-              </Grid>
+
+                  <DockPanel Margin="0,18,0,8">
+                    <TextBlock x:Name="PreviewCount" DockPanel.Dock="Right" VerticalAlignment="Bottom"
+                               Margin="12,0,0,2" FontFamily="{StaticResource SemiFont}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PreviewTitle" Text="Preview" Style="{StaticResource SectionTitle}"
+                               Margin="0" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <DataGrid x:Name="PreviewGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                            CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
+                            HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Ckt" Width="70" CellTemplate="{StaticResource CktCell}"/>
+                      <DataGridTextColumn Header="Load name" Binding="{Binding name}" Width="3*"
+                                          ElementStyle="{StaticResource StrongCell}"/>
+                      <DataGridTextColumn Header="Type" Binding="{Binding type}" Width="64"/>
+                      <DataGridTextColumn Header="D.F" Binding="{Binding df}" Width="52"
+                                          ElementStyle="{StaticResource NumCell}"/>
+                      <DataGridTextColumn Header="MCB" Binding="{Binding mcb}" Width="58"
+                                          ElementStyle="{StaticResource NumCell}"/>
+                      <DataGridTemplateColumn Header="Status" Width="2*" CellTemplate="{StaticResource StatusChip}"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <!-- in place of the table while the panel is not read -->
+                  <Border x:Name="PreviewEmpty" Style="{StaticResource Rail}" Padding="16,26" Visibility="Collapsed">
+                    <TextBlock x:Name="PreviewHint" Style="{StaticResource Muted}" TextAlignment="Center"
+                               FontSize="13.5"/>
+                  </Border>
+
+                  <!-- the board after Fill, as a rating plate -->
+                  <Border x:Name="BoardStrip" Style="{StaticResource Rail}" Margin="0,10,0,0" Visibility="Collapsed">
+                    <DockPanel>
+                      <StackPanel x:Name="PhasePanel" DockPanel.Dock="Right" Margin="14,7,14,7" Visibility="Collapsed">
+                        <TextBlock Text="Phase load, kVA" FontSize="11.5" Foreground="{StaticResource MutedBrush}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                          <Rectangle x:Name="PhaseR" Height="8" Width="30" Fill="{StaticResource PhaseRBrush}"
+                                     VerticalAlignment="Center"/>
+                          <TextBlock x:Name="PhaseRText" Margin="6,0,12,0" VerticalAlignment="Center"
+                                     FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold" FontSize="13.5"/>
+                          <Rectangle x:Name="PhaseY" Height="8" Width="30" Fill="{StaticResource PhaseYBrush}"
+                                     VerticalAlignment="Center"/>
+                          <TextBlock x:Name="PhaseYText" Margin="6,0,12,0" VerticalAlignment="Center"
+                                     FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold" FontSize="13.5"/>
+                          <Rectangle x:Name="PhaseB" Height="8" Width="30" Fill="{StaticResource PhaseBBrush}"
+                                     VerticalAlignment="Center"/>
+                          <TextBlock x:Name="PhaseBText" Margin="6,0,0,0" VerticalAlignment="Center"
+                                     FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold" FontSize="13.5"/>
+                        </StackPanel>
+                      </StackPanel>
+                      <ItemsControl x:Name="BoardFields" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel/>
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,0,1,0" Padding="14,7">
+                              <StackPanel>
+                                <TextBlock Text="{Binding label}" FontSize="11.5" Foreground="{StaticResource MutedBrush}"/>
+                                <TextBlock Text="{Binding value}" FontFamily="{StaticResource HeadFont}"
+                                           FontWeight="SemiBold" FontSize="14"/>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </DockPanel>
+                  </Border>
+                  <TextBlock x:Name="BoardText" Style="{StaticResource Muted}" Margin="2,8,0,0"/>
+                </StackPanel>
+              </ScrollViewer>
             </DockPanel>
           </TabItem>
 
@@ -210,13 +343,13 @@
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
                 </Border>
-                <TextBlock Text="Sizing" VerticalAlignment="Center"/>
+                <TextBlock Text="Sizing" Style="{StaticResource TabText}"/>
               </StackPanel>
             </TabItem.Header>
             <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,10"
                          Text="The cable and breaker feeding each ticked panel, from its connected load (office XLPE/SWA/PVC table, as Power Studio's Auto Size). Written to Feeder_Size / Feeder_Type and Upstream_Protection_Rating_A / _Type. Click a Cable or Breaker cell to pick another one by hand. Lock a panel to keep what it has."/>
-              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12">
                 <Button x:Name="SizeButton" DockPanel.Dock="Right" Content="Write sizes"
                         Style="{StaticResource PrimaryButton}"
                         ToolTip="Write the new cable and breaker of the panels marked Changes"/>
@@ -224,16 +357,17 @@
               </DockPanel>
               <DataGrid x:Name="SizeGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                         CanUserDeleteRows="False" SelectionMode="Single"
-                        GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                         HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
-                  <DataGridTemplateColumn Header="Lock" Width="40" CellTemplate="{StaticResource LockBox}"/>
-                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"/>
+                  <DataGridTemplateColumn Header="Lock" Width="48" CellTemplate="{StaticResource LockBox}"/>
+                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"
+                                      ElementStyle="{StaticResource StrongCell}"/>
                   <DataGridTextColumn Header="Fed from" Binding="{Binding fed}" Width="2*" IsReadOnly="True"/>
-                  <DataGridTextColumn Header="Conn. kW" Binding="{Binding kw}" Width="62" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="Conn. kW" Binding="{Binding kw}" Width="72" IsReadOnly="True"
+                                      ElementStyle="{StaticResource NumCell}"/>
                   <DataGridComboBoxColumn Header="Cable  CU/XLPE/SWA/PVC  (click to change)" Width="3*"
                                           SelectedItemBinding="{Binding cable, UpdateSourceTrigger=PropertyChanged}"/>
-                  <DataGridTextColumn Header="Earth" Binding="{Binding earth}" Width="44" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="Earth" Binding="{Binding earth}" Width="52" IsReadOnly="True"/>
                   <DataGridComboBoxColumn Header="Breaker  (click to change)" Width="2*"
                                           SelectedItemBinding="{Binding breaker, UpdateSourceTrigger=PropertyChanged}"/>
                   <DataGridTextColumn Header="Now" Binding="{Binding now}" Width="3*" IsReadOnly="True"/>
@@ -243,20 +377,20 @@
             </DockPanel>
           </TabItem>
 
-          <!-- 3: isolator and RCD cells of the panel schedules -->
+          <!-- 3: RCD labels: the isolator and RCD cells of the panel schedules -->
           <TabItem>
             <TabItem.Header>
               <StackPanel Orientation="Horizontal">
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
                 </Border>
-                <TextBlock Text="Isolator + RCD" VerticalAlignment="Center"/>
+                <TextBlock Text="RCD labels" Style="{StaticResource TabText}"/>
               </StackPanel>
             </TabItem.Header>
             <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,10"
                          Text="In each ticked panel's own schedule: the INCOMER RATING column is merged over the whole table with the isolator, and the BUSBAR SECTION / RCD column into one block per RCD section (lighting + FCU 100mA, power 30mA), text vertical. Ratings come from the main breaker (Upstream_Protection_Rating_A). Click a cell to change its text. No parameter is written. Try one panel first."/>
-              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,12">
                 <Button x:Name="IsoButton" DockPanel.Dock="Right" Content="Write to schedules"
                         Style="{StaticResource PrimaryButton}"
                         ToolTip="Merge and fill the isolator and RCD cells of the ticked panels' schedules"/>
@@ -264,11 +398,11 @@
               </DockPanel>
               <DataGrid x:Name="IsoGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                         CanUserDeleteRows="False" SelectionMode="Single"
-                        GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                         HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
-                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"/>
-                  <DataGridTextColumn Header="Main breaker" Binding="{Binding main}" Width="80" IsReadOnly="True"/>
+                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*" IsReadOnly="True"
+                                      ElementStyle="{StaticResource StrongCell}"/>
+                  <DataGridTextColumn Header="Main breaker" Binding="{Binding main}" Width="96" IsReadOnly="True"/>
                   <DataGridTextColumn Header="Isolator (click to change)" Binding="{Binding isolator, UpdateSourceTrigger=LostFocus}" Width="3*"/>
                   <DataGridTextColumn Header="RCD 1 rows" Binding="{Binding rows1}" Width="2*" IsReadOnly="True"/>
                   <DataGridTextColumn Header="RCD 1" Binding="{Binding rcd1, UpdateSourceTrigger=LostFocus}" Width="2*"/>
@@ -287,56 +421,67 @@
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="4" Style="{StaticResource StepNumberText}"/>
                 </Border>
-                <TextBlock x:Name="ResultsTabText" Text="Results" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ResultsTabText" Text="Results" Style="{StaticResource TabText}"/>
               </StackPanel>
             </TabItem.Header>
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,8"
+            <DockPanel Margin="0,0,0,12">
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,10"
                          Text="What was written in this window, newest first. Ctrl+Z in Revit undoes one Fill, one Write sizes or one Write to schedules."/>
               <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                         CanUserDeleteRows="False" IsReadOnly="True" SelectionMode="Single"
-                        GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                         HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
-                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*"/>
+                  <DataGridTextColumn Header="Panel" Binding="{Binding panel}" Width="2*"
+                                      ElementStyle="{StaticResource StrongCell}"/>
                   <DataGridTextColumn Header="Circuit / item" Binding="{Binding what}" Width="3*"/>
-                  <DataGridTextColumn Header="Result" Binding="{Binding result}" Width="5*"/>
-                  <DataGridTemplateColumn Header="" Width="70" CellTemplate="{StaticResource StatusChip}"/>
+                  <DataGridTextColumn Header="Result" Binding="{Binding result}" Width="5*"
+                                      ElementStyle="{StaticResource WrapCell}"/>
+                  <DataGridTemplateColumn Header="" Width="90" CellTemplate="{StaticResource StatusChip}"/>
                 </DataGrid.Columns>
               </DataGrid>
             </DockPanel>
           </TabItem>
         </TabControl>
 
+        <!-- reads the open tab's panels from Revit: nothing is read before -->
+        <Button x:Name="RefreshButton" Style="{StaticResource SmallButton}" HorizontalAlignment="Right"
+                VerticalAlignment="Top" Margin="0,1,0,0"
+                ToolTip="Read the panels of this tab from Revit (F5). Nothing is read until you ask.">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" FontSize="13"
+                       VerticalAlignment="Center" Margin="0,0,7,0"/>
+            <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+
         <!-- setup, over the tabs -->
-        <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
-          <Border Style="{StaticResource Card}" Margin="30,16" MaxWidth="820">
+        <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#C4D7D9D5">
+          <Border Style="{StaticResource Card}" Margin="30,16,30,16" MaxWidth="820">
             <DockPanel>
-              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <Button x:Name="SetupDone" DockPanel.Dock="Right" Content="Done"
-                        Style="{StaticResource PrimaryButton}"/>
+                        Style="{StaticResource PrimaryButton}" MinHeight="34"/>
                 <Button x:Name="SetupReset" DockPanel.Dock="Right" Content="Default D.F"
-                        Style="{StaticResource SmallButton}" Margin="0,0,8,0"/>
-                <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                        Style="{StaticResource SmallButton}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <TextBlock Text="Setup" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0"/>
               </DockPanel>
-              <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+              <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <TextBlock Text="How a room is written in Load Name" Style="{StaticResource FieldLabel}"/>
-                <ComboBox x:Name="StyleCombo" Width="320" HorizontalAlignment="Left"/>
-                <CheckBox x:Name="UpperBox" Content="In CAPITALS, as the panel schedules" Margin="0,8,0,0"/>
+                <ComboBox x:Name="StyleCombo" Width="320" HorizontalAlignment="Left" MinHeight="30"/>
+                <CheckBox x:Name="UpperBox" Content="In CAPITALS, as the panel schedules" Margin="0,10,0,0"/>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                  <TextBlock Text="Power circuit is a RING above" Style="{StaticResource FieldLabel}" Margin="0,0,6,0"/>
-                  <TextBox x:Name="RingText" Width="70" VerticalContentAlignment="Center"/>
+                  <TextBlock Text="Power circuit is a RING above" Style="{StaticResource FieldLabel}" Margin="0,0,8,0"/>
+                  <TextBox x:Name="RingText" Width="70"/>
                   <TextBlock Text="W  (32 A, 2X4 / 2X4, 41.7(8.1), RING; else 20 A, 4 / 4, 27.8(5.4), RAD)"
-                             Style="{StaticResource FieldLabel}" Margin="6,0,0,0"/>
+                             Style="{StaticResource FieldLabel}" Margin="8,0,0,0"/>
                 </StackPanel>
                 <CheckBox x:Name="HostBox" Content="Use rooms and spaces of this model when a fixture is in no room of the links"
-                          Margin="0,6,0,0"/>
+                          Margin="0,10,0,0"/>
               </StackPanel>
-              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+              <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,0,0,8"
                          Text="Demand factor of each load type. A circuit takes the type named by its Revit load classification (LTG, AC...); else the first type with one of its words in a fixture's family name, type name or type comments; only light fittings = LTG; anything else = SO. Add a row at the bottom for a new type (words separated by commas)."/>
               <DataGrid x:Name="TypeGrid" AutoGenerateColumns="False" CanUserAddRows="True"
                         CanUserDeleteRows="True" SelectionMode="Single" MinHeight="180"
-                        GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                         HorizontalScrollBarVisibility="Disabled">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Load type" Binding="{Binding name}" Width="2*"/>

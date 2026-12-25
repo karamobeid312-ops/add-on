@@ -103,11 +103,12 @@ def load_type(circuit, types):
     return loadtypes.classify(types, circuit.kind == LIGHTING, names, classes)
 
 
-def read(board, boxes, types, values, models):
+def read(board, boxes, types, values, models, progress=None):
     """[Circuit] of a board with what the ticked boxes give it. Rooms are
-    only looked up when Load Name is ticked (it is the slow part)."""
+    only looked up when Load Name is ticked (it is the slow part).
+    progress(done, total) is called before each circuit."""
     found = revit_desc.read(board.element, board.systems,
-                            models if boxes.get(fill.NAME) else [], values)
+                            models if boxes.get(fill.NAME) else [], values, progress)
     for c in found:
         fill.apply(c, boxes, load_type(c, types), fill.ring_limit(values.get("ring_w")))
     return ordered(found)
@@ -148,14 +149,17 @@ def plan(board, circuits, boxes):
     return p if p is not None and p.changed else None
 
 
-def write_fill(doc, work):
+def write_fill(doc, work, progress=None):
     """Write [(board, circuits, plan)] in one undo step. Returns
-    [(panel, what, result, state)] for the Results tab."""
+    [(panel, what, result, state)] for the Results tab. progress(done,
+    total, text) is called before each board and before Revit saves."""
     results = []
     t = Transaction(doc, "PanelPro: fill panel schedules")
     t.Start()
     try:
-        for board, circuits, board_plan in work:
+        for i, (board, circuits, board_plan) in enumerate(work):
+            if progress is not None:
+                progress(i, len(work), u"Writing %s (%d of %d)..." % (board.name, i + 1, len(work)))
             todo = [c for c in circuits if fill.changes(c)]
             failed = dict((id(c), e) for c, e in revit_desc.write(todo))
             for c in todo:
@@ -186,11 +190,14 @@ def write_fill(doc, work):
                 done = revit_iso.rewrite(doc, board)
                 sub.Commit()
                 if done is not None:
-                    results.append((board.name, u"Isolator + RCD", done[0], done[1]))
+                    results.append((board.name, u"RCD labels", done[0], done[1]))
             except Exception as error:
                 sub.RollBack()
-                results.append((board.name, u"Isolator + RCD",
-                                u"Not written again: %s (run tab 3 on it)" % error, "bad"))
+                results.append((board.name, u"RCD labels",
+                                u"Not written again: %s (run the RCD labels tab on it)" % error,
+                                "bad"))
+        if progress is not None:
+            progress(len(work), len(work), u"Saving the changes in Revit...")
         t.Commit()
     except Exception:
         t.RollBack()

@@ -5,7 +5,6 @@ import os
 from circuitdesc.describe import LIGHTING, POWER, Circuit
 from circuitdesc.spares import SECTION_30MA, SECTION_100MA, BoardPlan, Item
 from panelpro import feeder, fill, loadtypes as lt
-import elecui
 
 
 def _circuit(kind=POWER, old_wiring=None, feeder_=False, labels=("012 ROOM",)):
@@ -145,13 +144,136 @@ def test_main_board_and_no_load_not_sized():
 
 # ---------------------------------------------------------------- window
 
+def _window_doc(fonts=None):
+    from panelpro import window_ui
+    text = window_ui.window_xaml(fonts)
+    assert "__FONTS__" not in text and "PANELPRO-THEME" not in text
+    return text, xml.dom.minidom.parseString(text.encode("utf-8"))
+
+
 def test_window_xaml_is_valid_xml_with_every_name():
     from panelpro import window_ui
-    text = elecui.window_xaml(window_ui.window_xaml(), window_ui.ACCENT)
-    doc = xml.dom.minidom.parseString(text.encode("utf-8"))
-    names = set(e.getAttribute("x:Name") for e in doc.getElementsByTagName("*"))
-    missing = [n for n in window_ui.NAMES if n not in names]
-    assert not missing
+    for fonts in (None, False):
+        _, doc = _window_doc(fonts)
+        # names inside templates (box, tick, PART_Track...) belong to the template
+        names = [e.getAttribute("x:Name") for e in doc.getElementsByTagName("*")
+                 if e.getAttribute("x:Name")[:1].isupper() and
+                 not e.getAttribute("x:Name").startswith("PART_")]
+        assert len(names) == len(set(names))            # each window name once
+        assert not [n for n in window_ui.NAMES if n not in names]
+
+
+def test_window_static_resources_are_defined_before_use():
+    """XamlReader finds a StaticResource only when its key comes earlier in
+    the window (theme.xaml first, then the window's own templates)."""
+    import re
+    text, _ = _window_doc()
+    keys = [(m.start(), m.group(1)) for m in re.finditer(r'x:Key="([^"]+)"', text)]
+    implicit = set(m.group(1) for m in re.finditer(
+        r'<Style TargetType="([A-Za-z]+)"(?![^>]*x:Key)', text))
+    for m in re.finditer(r"\{StaticResource ([^}]+)\}", text):
+        key = m.group(1).strip()
+        if key.startswith("{x:Type"):
+            assert key[len("{x:Type"):].strip() in implicit, key
+            continue
+        assert any(pos < m.start() and k == key for pos, k in keys), key
+
+
+def test_window_fonts_come_from_the_bundled_folder():
+    from panelpro import window_ui
+    names = sorted(os.listdir(window_ui.FONTS_DIR))
+    assert "OFL.txt" in names and len([n for n in names if n.endswith(".ttf")]) == 5
+    uri = window_ui.folder_uri(window_ui.FONTS_DIR)
+    assert uri.startswith("file:///") and uri.endswith("/")
+    text, _ = _window_doc(window_ui.FONTS_DIR)
+    assert ('FontFamily="%s#Barlow, Segoe UI"' % uri) in text
+    plain, _ = _window_doc(False)
+    assert "file:" not in plain and 'FontFamily="Barlow, Segoe UI"' in plain
+
+
+def test_tab_three_is_called_rcd_labels():
+    _, doc = _window_doc()
+    tabs = [t.getAttribute("Text") for t in doc.getElementsByTagName("TextBlock")
+            if t.getAttribute("Style") == "{StaticResource TabText}"]
+    assert tabs == ["Fill", "Sizing", "RCD labels", "Results"]
+
+
+def test_preview_shows_every_row_and_the_fill_page_scrolls():
+    _, doc = _window_doc()
+    grid = [g for g in doc.getElementsByTagName("DataGrid")
+            if g.getAttribute("x:Name") == "PreviewGrid"][0]
+    assert grid.getAttribute("VerticalScrollBarVisibility") == "Disabled"
+    parent, chain = grid.parentNode, []
+    while parent is not None and parent.nodeType == parent.ELEMENT_NODE:
+        chain.append(parent.getAttribute("x:Name") or parent.tagName)
+        parent = parent.parentNode
+    assert "FillScroll" in chain
+    button = [b for b in doc.getElementsByTagName("Button")
+              if b.getAttribute("x:Name") == "FillButton"][0]
+    parent, chain = button.parentNode, []
+    while parent is not None and parent.nodeType == parent.ELEMENT_NODE:
+        chain.append(parent.getAttribute("x:Name") or parent.tagName)
+        parent = parent.parentNode
+    assert "FillScroll" not in chain                    # the button stays put
+
+
+def test_progress_text():
+    from panelpro import window_ui
+    assert window_ui.progress_text(0.0, 0.0) == u"0 %"
+    assert window_ui.progress_text(0.5, 1.0) == u"50 %"          # too soon to tell
+    assert window_ui.progress_text(0.5, 20.0) == u"50 %, about 20 s left"
+    assert window_ui.progress_text(0.25, 60.0) == u"25 %, about 3 min left"
+    assert window_ui.progress_text(1.0, 60.0) == u"100 %"
+
+
+def test_phase_of_circuit_number():
+    from panelpro import window_ui
+    assert [window_ui.phase_of(n) for n in (u"R1", u"y12", u"B3", u"12", u"R1,Y1,B1", u"", None)] \
+        == [u"R", u"Y", u"B", u"", u"", u"", u""]
+
+
+def test_board_strip_fields():
+    from panelpro import window_ui
+    items = [Item(1, 1, 1, SECTION_100MA, 500), Item(2, 2, 1, SECTION_30MA, 2000),
+             Item(3, 3, 1, SECTION_30MA, 1500), Item(4, 4, 1, SECTION_30MA, 100)]
+    p = BoardPlan(None, "DB", items, [], [], 42, 3, {})
+    fields, phases = window_ui.board_fields(p)
+    labels = [l for l, _ in fields]
+    assert labels[0] == u"Board" and fields[0][1] == u"%d ways (was 42)" % p.ways
+    assert labels[1:3] == [u"RCD 1", u"RCD 2"]
+    assert fields[1][1].startswith(u"100 mA, ") and fields[1][1].endswith(u": 1 + 1 spare")
+    assert fields[2][1].startswith(u"30 mA, ") and fields[2][1].endswith(u": 3 + 1 spare")
+    assert (u"Spaces", u"%d" % len(p.spaces)) in fields
+    assert [ph for ph, _ in phases] == [u"R", u"Y", u"B"]
+    one = BoardPlan(None, "DB", _items(), [], [], 12, 3, {}, rcd=False, balance=False)
+    fields, phases = window_ui.board_fields(one)
+    assert [l for l, _ in fields][:2] == [u"Board", u"Circuits"] and not phases
+    assert window_ui.short_rcd(u"RCCB 40A 4P 100mA") == u"100 mA, 40 A 4P"
+    assert window_ui.short_rcd(u"odd") == u"odd"
+
+
+def test_thousands():
+    from panelpro import window_ui
+    assert [window_ui.thousands(n) for n in (0, 12, 999, 1000, 2040, 1234567)] == \
+        [u"0", u"12", u"999", u"1,000", u"2,040", u"1,234,567"]
+
+
+def test_links_field():
+    from panelpro import window_ui
+    assert window_ui.links_text(None) == u""
+    assert window_ui.links_text(0) == u"None"
+    assert window_ui.links_text(1) == u"1 model"
+    assert window_ui.links_text(3) == u"3 models"
+
+
+def test_shift_click_ticks_the_range_between_two_boxes():
+    from panelpro import window_ui
+    keys = [10, 11, 12, 13, 14]
+    assert window_ui.shift_range(keys, 11, 13) == [11, 12, 13]
+    assert window_ui.shift_range(keys, 14, 12) == [12, 13, 14]
+    assert window_ui.shift_range(keys, None, 12) == [12]
+    assert window_ui.shift_range(keys, 99, 12) == [12]   # anchor filtered out
+    assert window_ui.shift_range(keys, 12, 12) == [12]
 
 
 def test_no_room_only_reported_when_load_name_ticked():
