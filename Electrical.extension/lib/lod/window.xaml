@@ -1,29 +1,38 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="LOD Studio" Width="1180" Height="760" MinWidth="900" MinHeight="520"
-        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="12"
-        FontFamily="Segoe UI" Background="#FFF6F8FB" Foreground="#FF1D2733">
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" FontSize="13"
+        FontFamily="__FONTS__#Barlow, Segoe UI" Background="#FFD7D9D5" Foreground="#FF23282B"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <!-- No event attributes and no x:Class: XamlReader cannot bind them, so
-       window_ui.py wires the events and puts the shared theme in place of
-       the THEME marker. -->
+       window_ui.py wires the events and puts PanelPro's theme
+       (panelpro/theme.xaml, the "Nameplate" look) in place of the marker. -->
   <Window.Resources>
-<!--THEME-->
+<!--PANELPRO-THEME-->
+    <!-- status of a row: a small lamp and its text -->
     <DataTemplate x:Key="StatusChip">
-      <Border x:Name="chip" Style="{StaticResource Chip}">
-        <TextBlock x:Name="txt" Text="{Binding status}" FontWeight="SemiBold"/>
-      </Border>
+      <StackPanel Orientation="Horizontal">
+        <Rectangle x:Name="lamp" Width="8" Height="8" RadiusX="1" RadiusY="1" Margin="0,0,8,0"
+                   VerticalAlignment="Center" Fill="{StaticResource NoneBrush}"/>
+        <TextBlock x:Name="txt" Text="{Binding status}" VerticalAlignment="Center"
+                   Foreground="{StaticResource NoneTextBrush}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding state}" Value="ok">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource OkBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource OkBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource OkTextBrush}"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding state}" Value="warn">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource WarnBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource WarnBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource WarnTextBrush}"/>
+          <Setter TargetName="txt" Property="FontFamily" Value="{StaticResource SemiFont}"/>
+          <Setter TargetName="txt" Property="FontWeight" Value="SemiBold"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding state}" Value="bad">
-          <Setter TargetName="chip" Property="Background" Value="{StaticResource BadBgBrush}"/>
-          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadBrush}"/>
+          <Setter TargetName="lamp" Property="Fill" Value="{StaticResource BadBrush}"/>
+          <Setter TargetName="txt" Property="Foreground" Value="{StaticResource BadTextBrush}"/>
+          <Setter TargetName="txt" Property="FontFamily" Value="{StaticResource SemiFont}"/>
+          <Setter TargetName="txt" Property="FontWeight" Value="SemiBold"/>
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -32,29 +41,25 @@
                 IsChecked="{Binding do, UpdateSourceTrigger=PropertyChanged}"
                 IsEnabled="{Binding can}"/>
     </DataTemplate>
-    <Style x:Key="StepNumber" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-      <Setter Property="CornerRadius" Value="9"/>
-      <Setter Property="Width" Value="18"/>
-      <Setter Property="Height" Value="18"/>
-      <Setter Property="Margin" Value="0,0,7,0"/>
-    </Style>
-    <Style x:Key="StepNumberText" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#FFFFFFFF"/>
-      <Setter Property="FontSize" Value="10.5"/>
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="HorizontalAlignment" Value="Center"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
     <Style x:Key="BarLabel" TargetType="TextBlock">
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
       <Setter Property="Margin" Value="14,0,6,0"/>
     </Style>
-    <Style x:Key="FieldLabel" TargetType="TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center"/>
+    <!-- count tiles (Compare + sync tab), as modules on a rail -->
+    <Style x:Key="Tile" TargetType="Border" BasedOn="{StaticResource Rail}">
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style x:Key="TileLabel" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-      <Setter Property="Margin" Value="0,8,0,2"/>
+    </Style>
+    <Style x:Key="TileValue" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource HeadFont}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="24"/>
+      <Setter Property="Foreground" Value="{StaticResource BlackBrush}"/>
     </Style>
     <Style x:Key="Grid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
       <Setter Property="AutoGenerateColumns" Value="False"/>
@@ -69,26 +74,58 @@
   </Window.Resources>
 
   <DockPanel>
-    <!-- header -->
-    <Border DockPanel.Dock="Top" Style="{StaticResource HeaderBand}">
-      <DockPanel>
-        <Border Style="{StaticResource Badge}">
-          <TextBlock Text="LOD" Style="{StaticResource BadgeText}"/>
-        </Border>
-        <TextBlock x:Name="ModelText" DockPanel.Dock="Right" Style="{StaticResource HeaderSub}"
-                   TextAlignment="Right" VerticalAlignment="Center"/>
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="LOD Studio" Style="{StaticResource HeaderTitle}"/>
-          <TextBlock Text="Sheets, views and key plans kept in step with the List of Deliverables"
-                     Style="{StaticResource HeaderSub}"/>
-        </StackPanel>
-      </DockPanel>
+    <!-- nameplate -->
+    <Border DockPanel.Dock="Top" Margin="14,12,14,0" Background="{StaticResource BlackBrush}"
+            CornerRadius="3" Padding="4" SnapsToDevicePixels="True">
+      <Border BorderBrush="{StaticResource PlateLineBrush}" BorderThickness="1" CornerRadius="2" MinHeight="58">
+        <DockPanel LastChildFill="False">
+          <Button x:Name="SetupButton" DockPanel.Dock="Right" Style="{StaticResource PlateButton}"
+                  VerticalAlignment="Center" Margin="0,0,14,0"
+                  ToolTip="Title prefix, revision and area parameters, key plan rules">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="14"
+                         VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock Text="Setup" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="14,0,22,0" VerticalAlignment="Center">
+            <Viewbox Width="30" Height="30" VerticalAlignment="Center">
+              <Canvas Width="24" Height="24">
+                <Path Data="M 4.5,5 L 13.5,5 Q 15,5 15,6.5 L 15,19.5 Q 15,21 13.5,21 L 4.5,21 Q 3,21 3,19.5 L 3,6.5 Q 3,5 4.5,5 Z M 8,2.5 L 19.5,2.5 Q 21,2.5 21,4 L 21,16.5 M 6,10 L 12,10 M 6,13.5 L 12,13.5 M 6,17 L 9.5,17"
+                      Stroke="{StaticResource PlateTextBrush}" StrokeThickness="1.6"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              </Canvas>
+            </Viewbox>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="LOD Studio" FontFamily="{StaticResource HeadFont}" FontWeight="SemiBold"
+                         FontSize="23" Foreground="{StaticResource PlateTextBrush}"/>
+              <TextBlock Text="Sheets, views and key plans from the List of Deliverables" FontSize="12.5"
+                         Margin="0,-3,0,0" Foreground="{StaticResource PlateMutedBrush}"/>
+            </StackPanel>
+          </StackPanel>
+          <Border DockPanel.Dock="Left" Style="{StaticResource PlateField}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Model" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="ModelText" Style="{StaticResource PlateValue}" MaxWidth="300"/>
+            </StackPanel>
+          </Border>
+          <Border x:Name="ProjectField" DockPanel.Dock="Left" Style="{StaticResource PlateField}" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Project" Style="{StaticResource PlateLabel}"/>
+              <TextBlock x:Name="ProjectText" Style="{StaticResource PlateValue}" MaxWidth="260"/>
+            </StackPanel>
+          </Border>
+        </DockPanel>
+      </Border>
     </Border>
 
-    <!-- footer: status, tick buttons and Close; each tab has its own action button -->
-    <Border DockPanel.Dock="Bottom" Style="{StaticResource FooterBar}">
-      <DockPanel LastChildFill="True">
-        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Margin="4,0,0,0"/>
+    <!-- status bar: lamp and what is happening; tick buttons; Close.
+         Each tab has its own action button. -->
+    <Grid DockPanel.Dock="Bottom" Background="{StaticResource StatusBarBrush}" Margin="0,10,0,0">
+      <Border Height="1" VerticalAlignment="Top" Background="#FFB3B8B4"/>
+      <DockPanel Margin="14,7,10,7" LastChildFill="True">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Style="{StaticResource QuietButton}"
+                VerticalAlignment="Center" Margin="6,0,0,0"/>
         <Button x:Name="TickSelectedButton" DockPanel.Dock="Left" Content="Tick selected"
                 Style="{StaticResource SmallButton}" Margin="0,0,6,0"
                 ToolTip="Select rows with Shift or Ctrl + click, then tick them all here (or press Space)"/>
@@ -98,24 +135,20 @@
                 Style="{StaticResource SmallButton}" Margin="0,0,6,0"
                 ToolTip="Tick every row shown in this tab (after Search / Show)"/>
         <Button x:Name="UntickAllButton" DockPanel.Dock="Left" Content="Untick all"
-                Style="{StaticResource SmallButton}" Margin="0,0,14,0"/>
+                Style="{StaticResource SmallButton}" Margin="0,0,18,0"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-          <Ellipse x:Name="StatusDot" Width="10" Height="10" Margin="0,0,8,0"
+          <Ellipse x:Name="StatusDot" Width="9" Height="9" Margin="0,0,9,0" VerticalAlignment="Center"
                    Fill="{StaticResource NoneBrush}"/>
-          <TextBlock x:Name="StatusText" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}"/>
+          <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     FontSize="12.5" Foreground="#FF454C50"/>
         </StackPanel>
       </DockPanel>
-    </Border>
+    </Grid>
 
-    <!-- one bar: the LOD file, search, setup -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource CardBrush}"
-            BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+    <!-- one bar: the LOD file and search -->
+    <Border DockPanel.Dock="Top" Style="{StaticResource Rail}" Margin="14,12,14,0" Padding="12,8">
       <DockPanel>
-        <Button x:Name="SetupButton" DockPanel.Dock="Right" Content="Setup..." Margin="14,0,0,0"
-                Style="{StaticResource SmallButton}"
-                ToolTip="Title prefix, revision and area parameters, key plan rules"/>
-        <TextBox x:Name="SearchText" DockPanel.Dock="Right" Width="200"
+        <TextBox x:Name="SearchText" DockPanel.Dock="Right" Width="220" MinHeight="32"
                  ToolTip="Show only the rows with this text"/>
         <TextBlock DockPanel.Dock="Right" Text="Search" Style="{StaticResource BarLabel}"/>
         <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Reload"
@@ -123,13 +156,14 @@
                 ToolTip="Read the LOD and the model again"/>
         <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Browse..."
                 Style="{StaticResource SmallButton}" Margin="6,0,0,0"/>
-        <TextBlock DockPanel.Dock="Left" Text="LOD" Style="{StaticResource BarLabel}" Margin="0,0,6,0"/>
-        <TextBox x:Name="FileText" IsReadOnly="True"/>
+        <TextBlock DockPanel.Dock="Left" Text="LOD file" Style="{StaticResource BarLabel}" Margin="0,0,8,0"
+                   FontFamily="{StaticResource SemiFont}" FontWeight="SemiBold"/>
+        <TextBox x:Name="FileText" IsReadOnly="True" MinHeight="32"/>
       </DockPanel>
     </Border>
 
     <Grid>
-      <TabControl x:Name="Steps" Padding="10">
+      <TabControl x:Name="Steps" Margin="14,12,14,0">
         <!-- 1: create sheets -->
         <TabItem>
           <TabItem.Header>
@@ -137,7 +171,7 @@
               <Border Style="{StaticResource StepNumber}">
                 <TextBlock Text="1" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock x:Name="CreateTabText" Text="Create sheets" VerticalAlignment="Center"/>
+              <TextBlock x:Name="CreateTabText" Text="Create sheets" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
@@ -167,52 +201,53 @@
           </DockPanel>
         </TabItem>
 
+        <!-- HIDDEN for now (user 2026-12-25): remove Visibility="Collapsed" to bring back -->
         <!-- 2: compare and sync -->
-        <TabItem>
+        <TabItem Visibility="Collapsed">
           <TabItem.Header>
             <StackPanel Orientation="Horizontal">
               <Border Style="{StaticResource StepNumber}">
                 <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock x:Name="CompareTabText" Text="Compare + sync" VerticalAlignment="Center"/>
+              <TextBlock x:Name="CompareTabText" Text="Compare + sync" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
             <UniformGrid DockPanel.Dock="Top" Rows="1" Columns="5" Margin="0,0,-8,8">
               <Border Style="{StaticResource Tile}">
                 <StackPanel>
-                  <TextBlock Text="LOD DRAWINGS" Style="{StaticResource TileLabel}"/>
+                  <TextBlock Text="LOD drawings" Style="{StaticResource TileLabel}"/>
                   <TextBlock x:Name="KpiDrawings" Style="{StaticResource TileValue}"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Tile}">
                 <StackPanel>
-                  <TextBlock Text="MATCHING SHEETS" Style="{StaticResource TileLabel}"/>
+                  <TextBlock Text="Matching sheets" Style="{StaticResource TileLabel}"/>
                   <TextBlock x:Name="KpiMatched" Style="{StaticResource TileValue}" Foreground="{StaticResource OkBrush}"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Tile}" ToolTip="Names, revisions or areas that differ from the LOD">
                 <StackPanel>
-                  <TextBlock Text="TO SYNC" Style="{StaticResource TileLabel}"/>
+                  <TextBlock Text="To sync" Style="{StaticResource TileLabel}"/>
                   <TextBlock x:Name="KpiChanges" Style="{StaticResource TileValue}" Foreground="{StaticResource WarnBrush}"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Tile}">
                 <StackPanel>
-                  <TextBlock Text="NOT IN REVIT" Style="{StaticResource TileLabel}"/>
+                  <TextBlock Text="Not in Revit" Style="{StaticResource TileLabel}"/>
                   <TextBlock x:Name="KpiMissing" Style="{StaticResource TileValue}" Foreground="{StaticResource BadBrush}"/>
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource Tile}">
                 <StackPanel>
-                  <TextBlock Text="NOT IN THE LOD" Style="{StaticResource TileLabel}"/>
+                  <TextBlock Text="Not in the LOD" Style="{StaticResource TileLabel}"/>
                   <TextBlock x:Name="KpiExtra" Style="{StaticResource TileValue}"/>
                 </StackPanel>
               </Border>
             </UniformGrid>
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,8" Padding="10,6">
               <WrapPanel x:Name="RevMapPanel" VerticalAlignment="Center">
-                <TextBlock Text="Issues (Sheet Issues/Revisions)" FontWeight="SemiBold"
+                <TextBlock Text="Issues (Sheet Issues/Revisions)" FontFamily="{StaticResource SemiFont}" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="0,0,12,0"
                            ToolTip="A sheet at LOD Rev. 001 gets the newest issue only; at 002 the newest and the one before; and so on."/>
               </WrapPanel>
@@ -243,9 +278,9 @@
           <TabItem.Header>
             <StackPanel Orientation="Horizontal">
               <Border Style="{StaticResource StepNumber}">
-                <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
+                <TextBlock Text="2" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock x:Name="ViewsTabText" Text="Place views" VerticalAlignment="Center"/>
+              <TextBlock x:Name="ViewsTabText" Text="Place views" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
@@ -275,9 +310,9 @@
           <TabItem.Header>
             <StackPanel Orientation="Horizontal">
               <Border Style="{StaticResource StepNumber}">
-                <TextBlock Text="4" Style="{StaticResource StepNumberText}"/>
+                <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock x:Name="KeyTabText" Text="Key plans" VerticalAlignment="Center"/>
+              <TextBlock x:Name="KeyTabText" Text="Key plans" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
@@ -302,14 +337,15 @@
           </DockPanel>
         </TabItem>
 
+        <!-- HIDDEN for now (user 2026-12-25): remove Visibility="Collapsed" to bring back -->
         <!-- 5: scope boxes -->
-        <TabItem>
+        <TabItem Visibility="Collapsed">
           <TabItem.Header>
             <StackPanel Orientation="Horizontal">
               <Border Style="{StaticResource StepNumber}">
                 <TextBlock Text="5" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock x:Name="ScopeTabText" Text="Scope boxes" VerticalAlignment="Center"/>
+              <TextBlock x:Name="ScopeTabText" Text="Scope boxes" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
@@ -340,9 +376,9 @@
           <TabItem.Header>
             <StackPanel Orientation="Horizontal">
               <Border Style="{StaticResource StepNumber}">
-                <TextBlock Text="6" Style="{StaticResource StepNumberText}"/>
+                <TextBlock Text="4" Style="{StaticResource StepNumberText}"/>
               </Border>
-              <TextBlock Text="Export LOD" VerticalAlignment="Center"/>
+              <TextBlock Text="Export LOD" Style="{StaticResource TabText}"/>
             </StackPanel>
           </TabItem.Header>
           <DockPanel>
@@ -370,7 +406,7 @@
       </TabControl>
 
       <!-- setup: rarely changed, over the tabs -->
-      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#99F6F8FB">
+      <Grid x:Name="SetupPanel" Visibility="Collapsed" Background="#B3D7D9D5">
         <Border Style="{StaticResource Card}" Margin="30,14" MaxWidth="1100">
           <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
@@ -380,7 +416,7 @@
               <TextBlock x:Name="SetupFileText" Style="{StaticResource Muted}" FontSize="11"
                          VerticalAlignment="Center" Margin="12,0,12,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <TabControl Padding="10">
+            <TabControl>
               <TabItem Header="General">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <Grid>
@@ -439,7 +475,7 @@
                   </DataGrid>
                 </DockPanel>
               </TabItem>
-              <TabItem Header="Scope boxes">
+              <TabItem Header="Scope boxes" Visibility="Collapsed"><!-- HIDDEN for now (user 2026-12-25) -->
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
                              Text="A plan view gets the scope box of the first row with one of its words in the view name (words separated by commas). Add a row at the bottom."/>

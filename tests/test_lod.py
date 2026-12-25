@@ -359,12 +359,29 @@ def test_studio_window_names_are_in_the_xaml():
     with open(os.path.join(LIB, "lod", "window.xaml"), "rb") as f:
         xaml = f.read().decode("utf-8")
     import xml.dom.minidom
-    xml.dom.minidom.parseString(xaml.replace(u"<!--THEME-->", u"").encode("utf-8"))
+    xml.dom.minidom.parseString(xaml.replace(u"<!--PANELPRO-THEME-->", u"").encode("utf-8"))
     names = set(_re.findall(r'x:Name="(\w+)"', xaml))
     source = open(os.path.join(LIB, "lod", "window_ui.py")).read()
     listed = _re.search(r"NAMES = \(([^)]*)\)", source, _re.S).group(1)
     for name in _re.findall(r'"(\w+)"', listed):
         assert name in names, name
+
+
+def test_studio_window_takes_panelpro_theme_and_hides_two_tabs():
+    from lod import window_ui
+    xaml = window_ui.window_xaml(fonts=False)
+    import xml.dom.minidom
+    xml.dom.minidom.parseString(xaml.encode("utf-8"))
+    keys = set(_re.findall(r'x:Key="(\w+)"', xaml))
+    for used in set(_re.findall(r"StaticResource (\w+)", xaml)):
+        assert used in keys, used
+    assert u"__FONTS__" not in xaml and u"PlateButton" in xaml
+    # Compare + sync and Scope boxes are hidden for now, tab order kept
+    for name in (u"CompareTabText", u"ScopeTabText"):
+        head = xaml[:xaml.index(u'x:Name="%s"' % name)]
+        opening = _re.findall(r"<TabItem[ >][^>]*>?", head)[-1]
+        assert u'Visibility="Collapsed"' in opening, name
+    assert window_ui.TAB_NAMES == ("create", "compare", "views", "keys", "scope", "export")
 
 
 def test_ordinals_and_close_views():

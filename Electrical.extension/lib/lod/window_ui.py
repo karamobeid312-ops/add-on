@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
-"""The LOD Studio window (WPF), in the Electrical tab's shared look: every
-LOD tool in one window, one tab per step.
+"""The LOD Studio window (WPF), in PanelPro's "Nameplate" look
+(panelpro/theme.xaml and its Barlow fonts): every LOD tool in one window,
+one tab per step.
 
 Works with pyRevit's IronPython 2.7 and CPython 3 engines: the XAML is
 loaded with XamlReader, events are wired here and the grids show a
@@ -16,9 +17,15 @@ from lod import export, keyplan, placeviews, studio
 from lod.compare import compare
 
 XAML_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window.xaml")
+PANELPRO_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "panelpro")
+THEME_FILE = os.path.join(PANELPRO_DIR, "theme.xaml")
+FONTS_DIR = os.path.join(PANELPRO_DIR, "fonts")
+MARKER = "<!--PANELPRO-THEME-->"
+FONTS = "__FONTS__"
+FONT_COPY = "PanelPro-fonts-1"      # the same %TEMP% copy PanelPro makes
 TITLE = "LOD Studio"
-ACCENT = "#6A55C8"              # LOD violet
-NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "SearchText",
+NAMES = ("ModelText", "ProjectField", "ProjectText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "SearchText",
          "ReloadButton", "BrowseButton", "FileText", "Steps",
          "CreateTabText", "CreateButton", "CreateKeyplans", "CreateViews", "TitleBlockCombo",
          "CreateGrid",
@@ -38,9 +45,69 @@ SHOW = ((u"all", u"All sheets"), (u"todo", u"To do (ticked)"), (u"problem", u"Pr
         (u"done", u"Up to date"))
 
 
-def window_xaml():
+def theme_body():
+    """What is inside PanelPro's theme.xaml ResourceDictionary."""
+    with open(THEME_FILE, "rb") as f:
+        text = f.read().decode("utf-8")
+    start = text.index(">", text.index("<ResourceDictionary")) + 1
+    return text[start:text.rindex("</ResourceDictionary>")]
+
+
+def fonts_folder():
+    """PanelPro's bundled fonts, copied once into the temp folder (WPF keeps
+    a font file open until Revit closes, which would stop an unzip over the
+    extension). The extension's own folder when the copy cannot be made."""
+    import shutil
+    import tempfile
+    try:
+        target = os.path.join(tempfile.gettempdir(), FONT_COPY)
+        if not os.path.isdir(target):
+            os.makedirs(target)
+        for name in os.listdir(FONTS_DIR):
+            source, copy = os.path.join(FONTS_DIR, name), os.path.join(target, name)
+            if os.path.isfile(source) and (not os.path.isfile(copy) or
+                                           os.path.getsize(copy) != os.path.getsize(source)):
+                shutil.copyfile(source, copy)
+        return target
+    except Exception:
+        return FONTS_DIR
+
+
+def folder_uri(folder):
+    """file:/// address of `folder`, ending in /, safe in a XAML font list."""
+    folder = folder.rstrip("\\/") + os.sep
+    try:
+        from System import Uri
+        uri = Uri(folder).AbsoluteUri
+    except Exception:           # CPython (tests)
+        path = folder.replace("\\", "/")
+        uri = "file://" + ("" if path.startswith("/") else "/") + path.replace(" ", "%20")
+    return uri.replace(",", "%2C").replace("&", "&amp;")
+
+
+def window_xaml(fonts=None):
+    """The window's XAML with PanelPro's theme in it. `fonts`: the folder of
+    the Barlow fonts (default: fonts_folder()); False for Segoe UI only."""
     with open(XAML_FILE, "rb") as f:
-        return f.read().decode("utf-8")
+        text = f.read().decode("utf-8")
+    if MARKER not in text:
+        raise ValueError("window.xaml has no %s line" % MARKER)
+    text = text.replace(MARKER, theme_body(), 1)
+    if fonts is False:
+        return text.replace(FONTS + "#", "")
+    return text.replace(FONTS, folder_uri(fonts or fonts_folder()))
+
+
+def load_window():
+    """Parse the window (theme and fonts) and give it Revit as owner."""
+    ui.load_references()
+    from System.Windows.Markup import XamlReader
+    try:
+        win = XamlReader.Parse(window_xaml())
+    except Exception:
+        win = XamlReader.Parse(window_xaml(fonts=False))
+    ui.set_owner(win)
+    return win
 
 
 def matches(r, search):
@@ -90,10 +157,17 @@ class StudioWindow(object):
         self.sheets, self.sheet_list, self.views = [], [], []
         self.rows = {"create": [], "compare": [], "views": [], "keys": [], "scope": [], "export": []}
         self.notes = {}                 # row key -> (status, state) after an action
-        self.win = ui.load_window(window_xaml(), ACCENT)
+        self.win = load_window()
         for name in NAMES:
             setattr(self, name, self.win.FindName(name))
-        self.ModelText.Text = model_text
+        model, _, project = (model_text or u"").partition(u"\n")
+        self.ModelText.Text = model
+        self.ModelText.ToolTip = model or None
+        if project.strip():
+            self.ProjectText.Text = project.strip()
+            self.ProjectText.ToolTip = project.strip()
+            from System.Windows import Visibility
+            self.ProjectField.Visibility = Visibility.Visible
         self.grids = {"create": self.CreateGrid, "compare": self.CompareGrid,
                       "views": self.ViewsGrid, "keys": self.KeyGrid, "scope": self.ScopeGrid,
                       "export": self.ExportGrid}
