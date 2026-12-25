@@ -411,11 +411,11 @@ def write(doc, items, progress=None):
                     iso.layout = None
                 sub.Commit()
                 iso.written = (text, state)
-                results.append((board.name, u"RCD", text, state))
+                results.append((board.name, u"RCD labels", text, state))
             except Exception as error:
                 sub.RollBack()
                 iso.written = (u"Not written: %s" % error, isolator.BAD)
-                results.append((board.name, u"RCD", u"Not written: %s" % error,
+                results.append((board.name, u"RCD labels", u"Not written: %s" % error,
                                 isolator.BAD))
         if progress is not None:
             progress(len(items), len(items), u"Saving the changes in Revit...")

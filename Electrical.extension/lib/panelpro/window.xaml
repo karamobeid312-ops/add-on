@@ -372,14 +372,14 @@
             </DockPanel>
           </TabItem>
 
-          <!-- 3: RCD (and isolator) cells of the panel schedules -->
+          <!-- 3: RCD labels: the isolator and RCD cells of the panel schedules -->
           <TabItem>
             <TabItem.Header>
               <StackPanel Orientation="Horizontal">
                 <Border Style="{StaticResource StepNumber}">
                   <TextBlock Text="3" Style="{StaticResource StepNumberText}"/>
                 </Border>
-                <TextBlock Text="RCD" Style="{StaticResource TabText}"/>
+                <TextBlock Text="RCD labels" Style="{StaticResource TabText}"/>
               </StackPanel>
             </TabItem.Header>
             <DockPanel>

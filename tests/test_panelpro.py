@@ -191,11 +191,11 @@ def test_window_fonts_come_from_the_bundled_folder():
     assert "file:" not in plain and 'FontFamily="Barlow, Segoe UI"' in plain
 
 
-def test_tab_three_is_called_rcd():
+def test_tab_three_is_called_rcd_labels():
     _, doc = _window_doc()
     tabs = [t.getAttribute("Text") for t in doc.getElementsByTagName("TextBlock")
             if t.getAttribute("Style") == "{StaticResource TabText}"]
-    assert tabs == ["Fill", "Sizing", "RCD", "Results"]
+    assert tabs == ["Fill", "Sizing", "RCD labels", "Results"]
 
 
 def test_preview_shows_every_row_and_the_fill_page_scrolls():

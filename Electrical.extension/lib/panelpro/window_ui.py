@@ -4,7 +4,7 @@
 Header: a black nameplate (model, links, panels ticked, circuits, Setup).
 Left: the panels, ticked for every tab. Tabs: 1 Fill (cards of what to
 write + a preview of the panel clicked, the whole page scrolls), 2 Sizing
-(the feeder of each ticked panel), 3 RCD (merged isolator / RCD cells of the
+(the feeder of each ticked panel), 3 RCD labels (merged isolator / RCD cells of the
 panel schedules), 4 Results. Setup (over the tabs): D.F of each load type
 and how rooms are written. A progress line over the status bar shows how
 far reading and writing are, with the time left.
@@ -288,7 +288,7 @@ class PanelProWindow(object):
         self.current = None             # board key in the preview
         self.anchor = None              # panel box clicked last (for shift-click)
         self.rows = []                  # FeederRow of the Sizing tab
-        self.isos = {}                  # board key -> BoardIso of the RCD tab
+        self.isos = {}                  # board key -> BoardIso of the RCD labels tab
         self.iso_table = None
         self.results = []
         self.panel_table = self.size_table = self.type_table = None
@@ -791,7 +791,7 @@ class PanelProWindow(object):
             self.revit["save_locks"](self.locks)
         self._fill_sizes()
 
-    # ------------------------------------------------------------ RCD (and isolator)
+    # ------------------------------------------------------------ RCD labels
 
     def _fill_isos(self):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
@@ -837,7 +837,7 @@ class PanelProWindow(object):
         todo = sum(1 for i in isos if i.can)
         self.IsoInfo.Text = u"%d panel%s, %d ready" % (len(isos), u"" if len(isos) == 1 else u"s",
                                                        todo)
-        self._status(u"RCD: %d panel%s ready." % (todo, u"" if todo == 1 else u"s")
+        self._status(u"RCD labels: %d panel%s ready." % (todo, u"" if todo == 1 else u"s")
                      if isos else u"Tick the panels on the left.", "ok" if todo else "warn")
 
     def on_iso_cell(self, sender, args):
@@ -882,7 +882,7 @@ class PanelProWindow(object):
         self._add_results(results)
         bad = sum(1 for r in results if r[3] == "bad")
         self._show_isos()
-        self._status(u"RCD cells written on %d panel%s%s." % (
+        self._status(u"RCD labels written on %d panel%s%s." % (
             len(todo) - bad, u"" if len(todo) - bad == 1 else u"s",
             u", %d failed: see Results" % bad if bad else u""), "bad" if bad else "ok")
 

@@ -189,11 +189,12 @@ def write_fill(doc, work, progress=None):
                 done = revit_iso.rewrite(doc, board)
                 sub.Commit()
                 if done is not None:
-                    results.append((board.name, u"RCD", done[0], done[1]))
+                    results.append((board.name, u"RCD labels", done[0], done[1]))
             except Exception as error:
                 sub.RollBack()
-                results.append((board.name, u"RCD",
-                                u"Not written again: %s (run the RCD tab on it)" % error, "bad"))
+                results.append((board.name, u"RCD labels",
+                                u"Not written again: %s (run the RCD labels tab on it)" % error,
+                                "bad"))
         if progress is not None:
             progress(len(work), len(work), u"Saving the changes in Revit...")
         t.Commit()
