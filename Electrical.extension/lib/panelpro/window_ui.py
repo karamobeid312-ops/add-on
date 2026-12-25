@@ -83,6 +83,24 @@ def _shift_down():
         return False
 
 
+def _mouse_on_tick_box():
+    """True while the mouse is over a tick box (that click is handled by
+    on_panel_tick, not by the row selection)."""
+    try:
+        from System.Windows.Controls import CheckBox, DataGridRow
+        from System.Windows.Input import Mouse
+        from System.Windows.Media import Visual, VisualTreeHelper
+        element = Mouse.DirectlyOver
+        while element is not None and not isinstance(element, DataGridRow):
+            if isinstance(element, CheckBox):
+                return True
+            element = VisualTreeHelper.GetParent(element) if isinstance(element, Visual) \
+                else getattr(element, "Parent", None)
+    except Exception:
+        pass
+    return False
+
+
 def kw_text(kw):
     return u"%.1f" % kw if kw else u"-"
 
@@ -274,8 +292,37 @@ class PanelProWindow(object):
             key = int(u"%s" % item["key"])
         except Exception:
             return
+        if not _mouse_on_tick_box():
+            if _shift_down() and self.anchor is not None and self.anchor != key:
+                self._tick_rows(key)
+            else:
+                self.anchor = key
         if self._tab == FILL_TAB and key != self.current:
             self._preview(key)
+
+    def _tick_rows(self, key):
+        """Shift-click on a panel name: tick every panel from the last one
+        clicked to this one (untick them if they all were ticked)."""
+        view = [int(u"%s" % r["key"]) for r in self.panel_table.DefaultView]
+        keys = shift_range(view, self.anchor, key)
+        value = not all(k in self.ticked for k in keys)
+        for k in keys:
+            if value:
+                self.ticked.add(k)
+            else:
+                self.ticked.discard(k)
+        self._quiet = True
+        try:
+            for row in self.panel_table.Rows:
+                if int(u"%s" % row["key"]) in keys and bool(row["write"]) != value:
+                    row["write"] = value
+            shown = self.shown_boards()
+            self.AllBox.IsChecked = bool(shown) and all(b.key in self.ticked for b in shown)
+        finally:
+            self._quiet = False
+        self.anchor = key
+        self._counts()
+        self._refresh_tab()
 
     # ------------------------------------------------------------ fill
 

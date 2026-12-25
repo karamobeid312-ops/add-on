@@ -122,7 +122,7 @@
                     CanUserDeleteRows="False" SelectionMode="Single"
                     GridLinesVisibility="Horizontal" HeadersVisibility="Column"
                     HorizontalScrollBarVisibility="Disabled"
-                    ToolTip="Tick the panels to work on (Shift-click a box to tick every panel from the last box clicked); click a panel to preview it">
+                    ToolTip="Tick the panels to work on (Shift-click a box or a panel name to tick every panel from the last one clicked); click a panel to preview it">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="" Width="30" CellTemplate="{StaticResource TickBox}"/>
               <DataGridTextColumn Header="Panel" Binding="{Binding name}" Width="3*" IsReadOnly="True"/>
