@@ -24,8 +24,8 @@ def run():
     def models(values):
         return links + ([host] if values.get("host_spaces") else [])
 
-    def read(board, boxes, types, values, progress=None):
-        return revit_pp.read(board, boxes, types, values, models(values), progress)
+    def read(board, boxes, types, values):
+        return revit_pp.read(board, boxes, types, values, models(values))
 
     def save_values(values):
         desc_settings.save(values)

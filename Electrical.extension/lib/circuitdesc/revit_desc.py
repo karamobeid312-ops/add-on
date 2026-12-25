@@ -216,15 +216,12 @@ def _slot(system):
         return None
 
 
-def read(board, systems, models, values, progress=None):
-    """[Circuit] of one board, with the room of every fixture.
-    progress(done, total) is called before each circuit."""
+def read(board, systems, models, values):
+    """[Circuit] of one board, with the room of every fixture."""
     name = panel_name(board)
     cache = {}
     out = []
-    for done, system in enumerate(systems):
-        if progress is not None:
-            progress(done, len(systems))
+    for system in systems:
         elements = [e for e in system.Elements if e is not None]
         feeder = any(_is_board(e) and id_int(e.Id) != id_int(board.Id) for e in elements)
         labels, fixtures = [], []

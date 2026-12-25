@@ -65,17 +65,16 @@ def _layout(board, circuits, boxes):
     return plan, rows
 
 
-def read(board, values, boxes=None, progress=None):
+def read(board, values, boxes=None):
     """BoardIso of a board: its circuits' RCD sections (as PanelPro lays them
     out) and its main breaker. A board whose sections are mixed gets the
-    layout it would be given first (iso.layout), shown before writing.
-    progress(done, total) is called before each circuit."""
+    layout it would be given first (iso.layout), shown before writing."""
     element = board.element
     per_way = revit_spares._per_way(element)
     last_slot = revit_spares._max_slots(element)
     main = _main_text(element)
     layout = None
-    circuits = revit_desc.read(element, board.systems, [], values, progress)
+    circuits = revit_desc.read(element, board.systems, [], values)
     try:
         from panelpro import settings
         types = settings.load_types()
