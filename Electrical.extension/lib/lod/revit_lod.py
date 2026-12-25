@@ -225,15 +225,7 @@ def parameters_on(doc, sheet):
         for p in e.Parameters:
             d = p.Definition
             if p.StorageType == StorageType.Integer:
-                try:
-                    from Autodesk.Revit.DB import SpecTypeId
-                    yes_no = d.GetDataType() == SpecTypeId.Boolean.YesNo
-                except Exception:
-                    try:
-                        from Autodesk.Revit.DB import ParameterType
-                        yes_no = d.ParameterType == ParameterType.YesNo
-                    except Exception:
-                        yes_no = False
+                yes_no = _is_yes_no(p)
                 kind = u"Yes/No" if yes_no else u"Integer"
             elif p.StorageType == StorageType.String:
                 kind = u"Text"
@@ -245,49 +237,93 @@ def parameters_on(doc, sheet):
 
 
 def _is_yes_no(p):
-    if p.StorageType != StorageType.Integer:
+    """True for a Yes/No parameter, on every Revit version and Python engine
+    (ForgeTypeId '==' is not reliable under every engine, so the type id text
+    is compared too; last resort: an integer whose value reads Yes / No)."""
+    try:
+        if p.StorageType != StorageType.Integer:
+            return False
+    except Exception:
         return False
     d = p.Definition
     try:
         from Autodesk.Revit.DB import SpecTypeId
-        return d.GetDataType() == SpecTypeId.Boolean.YesNo
-    except Exception:
+        kind = d.GetDataType()
+        yes_no = SpecTypeId.Boolean.YesNo
         try:
-            from Autodesk.Revit.DB import ParameterType
-            return d.ParameterType == ParameterType.YesNo
+            if kind.Equals(yes_no):
+                return True
         except Exception:
-            return False
+            pass
+        if u"%s" % kind.TypeId and (u"%s" % kind.TypeId).split(u"-")[0] == \
+                (u"%s" % yes_no.TypeId).split(u"-")[0]:
+            return True
+        if u"spec.bool" in (u"%s" % kind.TypeId).lower():
+            return True
+    except Exception:
+        pass
+    try:
+        from Autodesk.Revit.DB import ParameterType
+        if d.ParameterType == ParameterType.YesNo:
+            return True
+    except Exception:
+        pass
+    try:
+        return (u"%s" % p.AsValueString()).strip().lower() in (u"yes", u"no")
+    except Exception:
+        return False
+
+
+def _yes_no_names(element):
+    names = []
+    for p in element.Parameters:
+        try:
+            if _is_yes_no(p) and p.Definition.Name not in names:
+                names.append(p.Definition.Name)
+        except Exception:
+            continue
+    return names
 
 
 def title_block_yes_no(doc, label=u""):
-    """Names of the Yes/No instance parameters of a placed title block of
-    `label` ('Family : Type'; any title block when none of it is placed),
-    in the family's order; [] when no title block is placed."""
+    """Names of the Yes/No parameters of a placed title block of `label`
+    ('Family : Type'; else the same family; else any placed title block),
+    instance parameters first, then the type's; [] when no title block is
+    placed or none has Yes/No parameters."""
     placed = list(FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks)
                   .WhereElementIsNotElementType())
     if not placed:
         return []
-    pick = None
-    for tb in placed:
+
+    def label_of(tb):
         try:
-            if u"%s : %s" % (tb.Symbol.FamilyName, _name(tb.Symbol)) == label:
-                pick = tb
-                break
+            return u"%s : %s" % (tb.Symbol.FamilyName, _name(tb.Symbol))
         except Exception:
-            continue
-    if pick is None and label:
-        family = label.split(u" : ")[0]
-        pick = next((tb for tb in placed if getattr(tb.Symbol, "FamilyName", None) == family),
-                    None)
-    pick = pick or placed[0]
-    names = []
-    for p in pick.Parameters:
+            return u""
+
+    def family_of(tb):
         try:
-            if _is_yes_no(p) and not p.IsReadOnly and p.Definition.Name not in names:
-                names.append(p.Definition.Name)
+            return tb.Symbol.FamilyName
         except Exception:
+            return u""
+
+    family = label.split(u" : ")[0] if label else u""
+    order = ([tb for tb in placed if label and label_of(tb) == label] +
+             [tb for tb in placed if family and family_of(tb) == family] + placed)
+    seen = set()
+    for tb in order:
+        key = id_int(tb.Id)
+        if key in seen:
             continue
-    return sorted(names, key=lambda n: n.lower())
+        seen.add(key)
+        names = _yes_no_names(tb)
+        try:
+            names += [n for n in _yes_no_names(tb.Symbol) if n not in names]
+        except Exception:
+            pass
+        if names:
+            return sorted(names, key=lambda n: n.lower())
+    return []
 
 
 def selected_sheets(doc, uidoc):
