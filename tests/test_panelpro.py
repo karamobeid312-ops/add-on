@@ -154,6 +154,16 @@ def test_window_xaml_is_valid_xml_with_every_name():
     assert not missing
 
 
+def test_shift_click_ticks_the_range_between_two_boxes():
+    from panelpro import window_ui
+    keys = [10, 11, 12, 13, 14]
+    assert window_ui.shift_range(keys, 11, 13) == [11, 12, 13]
+    assert window_ui.shift_range(keys, 14, 12) == [12, 13, 14]
+    assert window_ui.shift_range(keys, None, 12) == [12]
+    assert window_ui.shift_range(keys, 99, 12) == [12]   # anchor filtered out
+    assert window_ui.shift_range(keys, 12, 12) == [12]
+
+
 def test_no_room_only_reported_when_load_name_ticked():
     c = fill.apply(_circuit(labels=(None,)), {fill.NAME: False}, lt.defaults()[-1])
     assert fill.status(c) == (u"Same", "ok")

@@ -61,6 +61,28 @@ def _table(columns, rows, bools=()):
     return table
 
 
+def shift_range(keys, anchor, key):
+    """Keys from `anchor` to `key` (both included) in the shown order `keys`.
+
+    Shift-click on a tick box ticks or unticks every panel between the box
+    clicked before and this one. Only `key` when the anchor is not shown.
+    """
+    if anchor is None or anchor == key or anchor not in keys or key not in keys:
+        return [key]
+    a, b = keys.index(anchor), keys.index(key)
+    if a > b:
+        a, b = b, a
+    return keys[a:b + 1]
+
+
+def _shift_down():
+    try:
+        from System.Windows.Input import Keyboard, ModifierKeys
+        return (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift
+    except Exception:
+        return False
+
+
 def kw_text(kw):
     return u"%.1f" % kw if kw else u"-"
 
@@ -90,6 +112,7 @@ class PanelProWindow(object):
         self.values = dict(revit["values"])
         self.locks = set(revit.get("locks") or ())
         self.current = None             # board key in the preview
+        self.anchor = None              # panel box clicked last (for shift-click)
         self.rows = []                  # FeederRow of the Sizing tab
         self.isos = {}                  # board key -> BoardIso of the Isolator tab
         self.iso_table = None
@@ -109,7 +132,7 @@ class PanelProWindow(object):
         if self.ticked:
             self._preview(sorted(self.ticked, key=lambda k: self.by_key[k].name)[0])
         else:
-            self._status(u"Tick the panels to work on; click one to preview it.", "")
+            self._status(u"Tick the panels to work on (Shift-click ticks a whole range); click one to preview it.", "")
 
     # ------------------------------------------------------------ wiring
 
@@ -197,13 +220,31 @@ class PanelProWindow(object):
             if ticked else u"Tick the panels to fill on the left.")
 
     def on_panel_tick(self, sender, args):
-        if args.Column.ColumnName != "write":
+        if self._quiet or args.Column.ColumnName != "write":
             return
         key = int(u"%s" % args.Row["key"])
-        if bool(args.ProposedValue):
-            self.ticked.add(key)
-        else:
-            self.ticked.discard(key)
+        value = bool(args.ProposedValue)
+        keys = [key]
+        if _shift_down():
+            view = [int(u"%s" % r["key"]) for r in self.panel_table.DefaultView]
+            keys = shift_range(view, self.anchor, key)
+        self.anchor = key
+        for k in keys:
+            if value:
+                self.ticked.add(k)
+            else:
+                self.ticked.discard(k)
+        if len(keys) > 1:
+            self._quiet = True
+            try:
+                for row in self.panel_table.Rows:
+                    k = int(u"%s" % row["key"])
+                    if k in keys and k != key and bool(row["write"]) != value:
+                        row["write"] = value
+                shown = self.shown_boards()
+                self.AllBox.IsChecked = bool(shown) and all(b.key in self.ticked for b in shown)
+            finally:
+                self._quiet = False
         self._counts()
         self._refresh_tab()
 
