@@ -36,11 +36,11 @@ def run():
         "picked": revit_pp.chosen_keys(doc, uidoc),
         "read": read,
         "plan": revit_pp.plan,
-        "write_fill": lambda work: revit_pp.write_fill(doc, work),
+        "write_fill": lambda work, progress=None: revit_pp.write_fill(doc, work, progress),
         "feeder": revit_pp.feeder_row,
         "write_feeders": lambda rows: revit_pp.write_feeders(doc, rows),
         "iso": revit_iso.read,
-        "write_iso": lambda items: revit_iso.write(doc, items),
+        "write_iso": lambda items, progress=None: revit_iso.write(doc, items, progress),
         "boxes": settings.boxes(),
         "save_boxes": settings.save_boxes,
         "types": settings.load_types(),
@@ -49,10 +49,7 @@ def run():
         "save_values": save_values,
         "locks": settings.locks(doc),
         "save_locks": lambda names: settings.save_locks(doc, names),
+        "links": len(links),
     }
-    text = u"%s\n%d boards, %d linked model%s" % (
-        doc.Title, len(boards), len(links), u"" if len(links) == 1 else u"s")
-    if not links:
-        text += u" (Load Name needs the arch link)"
     from panelpro import window_ui
-    window_ui.show_window(callbacks, text)
+    window_ui.show_window(callbacks, doc.Title)

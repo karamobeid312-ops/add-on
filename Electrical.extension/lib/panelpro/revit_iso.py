@@ -387,14 +387,17 @@ def write_board(doc, board, iso):
     return text, isolator.OK
 
 
-def write(doc, items):
+def write(doc, items, progress=None):
     """Write [(board, BoardIso)] in one undo step; a board Revit refuses is
-    left as it was. Returns [(panel, what, result, state)]."""
+    left as it was. Returns [(panel, what, result, state)]. progress(done,
+    total, text) is called before each board and before Revit saves."""
     results = []
     t = Transaction(doc, "PanelPro: isolator and RCD")
     t.Start()
     try:
-        for board, iso in items:
+        for i, (board, iso) in enumerate(items):
+            if progress is not None:
+                progress(i, len(items), u"Writing %s (%d of %d)..." % (board.name, i + 1, len(items)))
             sub = SubTransaction(doc)
             sub.Start()
             try:
@@ -408,12 +411,14 @@ def write(doc, items):
                     iso.layout = None
                 sub.Commit()
                 iso.written = (text, state)
-                results.append((board.name, u"Isolator + RCD", text, state))
+                results.append((board.name, u"RCD", text, state))
             except Exception as error:
                 sub.RollBack()
                 iso.written = (u"Not written: %s" % error, isolator.BAD)
-                results.append((board.name, u"Isolator + RCD", u"Not written: %s" % error,
+                results.append((board.name, u"RCD", u"Not written: %s" % error,
                                 isolator.BAD))
+        if progress is not None:
+            progress(len(items), len(items), u"Saving the changes in Revit...")
         t.Commit()
     except Exception:
         t.RollBack()

@@ -1,34 +1,51 @@
 # -*- coding: utf-8 -*-
-"""The PanelPro window (WPF), in the Electrical tab's shared look.
+"""The PanelPro window (WPF), in PanelPro's own "Nameplate" look.
 
-Left: the panels, ticked for every tab. Tabs: 1 Fill (boxes of what to
-write + a preview of the panel clicked), 2 Sizing (the feeder of each
-ticked panel), 3 Isolator + RCD (merged cells of the panel schedules),
-4 Results. Setup (over the tabs): D.F of each load type and
-how rooms are written. Works with IronPython 2.7 and CPython 3: XAML loaded
-with XamlReader, events wired here, grids fed with System.Data.DataTable.
-The Revit side comes in as callbacks from panelpro.command.
+Header: a black nameplate (model, links, panels ticked, circuits, Setup).
+Left: the panels, ticked for every tab. Tabs: 1 Fill (cards of what to
+write + a preview of the panel clicked, the whole page scrolls), 2 Sizing
+(the feeder of each ticked panel), 3 RCD (merged isolator / RCD cells of the
+panel schedules), 4 Results. Setup (over the tabs): D.F of each load type
+and how rooms are written. A progress line over the status bar shows how
+far reading and writing are, with the time left.
+
+Works with IronPython 2.7 and CPython 3: XAML loaded with XamlReader,
+events wired here, grids fed with System.Data.DataTable. The look is
+theme.xaml (only PanelPro uses it; the other tools keep elecui's) with the
+bundled Barlow fonts (fonts/, SIL Open Font License). The Revit side comes
+in as callbacks from panelpro.command.
 """
 from __future__ import division
 
 import os
+import re
+import time
 
 import elecui as ui
 from circuitdesc import describe
 from panelpro import feeder, fill, isolator, loadtypes
 
-XAML_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "window.xaml")
+HERE = os.path.dirname(os.path.abspath(__file__))
+XAML_FILE = os.path.join(HERE, "window.xaml")
+THEME_FILE = os.path.join(HERE, "theme.xaml")
+FONTS_DIR = os.path.join(HERE, "fonts")
+MARKER = "<!--PANELPRO-THEME-->"
+FONTS = "__FONTS__"
+FONT_COPY = "PanelPro-fonts-1"      # folder in %TEMP% (change the number with the fonts)
 TITLE = "PanelPro"
-ACCENT = "#1A9A8A"
-NAMES = ("ModelText", "StatusDot", "StatusText", "CloseButton", "SetupButton", "SearchText",
+NAMES = ("Root", "ModelText", "LinksText", "PlateTicked", "PlateCircuits", "StatusDot",
+         "StatusText", "RunBar", "RunText", "CloseButton", "SetupButton", "SearchText",
          "FloorCombo", "AllBox", "PanelCount", "PanelGrid", "Steps", "FillButton", "FillInfo",
-         "NameBox", "LoadsBox", "DfBox", "WiringBox", "LayoutBox", "RcdBox", "BalanceBox",
-         "PreviewTitle", "BoardText", "PreviewGrid", "SizeButton", "SizeInfo", "SizeGrid",
+         "FillScroll", "NameBox", "LoadsBox", "DfBox", "WiringBox", "LayoutBox", "RcdBox",
+         "BalanceBox", "PreviewTitle", "PreviewCount", "BoardText", "PreviewGrid",
+         "BoardStrip", "BoardFields", "PhasePanel", "PhaseR", "PhaseY", "PhaseB",
+         "PhaseRText", "PhaseYText", "PhaseBText", "SizeButton", "SizeInfo", "SizeGrid",
          "ResultGrid", "ResultsTabText", "SetupPanel", "SetupDone", "SetupReset",
          "StyleCombo", "UpperBox", "HostBox", "TypeGrid", "RingText", "IsoButton", "IsoInfo",
          "IsoGrid")
 ALL_FLOORS = u"All floors"
 FILL_TAB, SIZE_TAB, ISO_TAB, RESULTS_TAB = 0, 1, 2, 3
+SHIFT_HINT = u"Shift-click ticks every panel between two clicks."
 STYLE_TEXT = {
     describe.NUMBER_NAME: u"Number + name   (012 PUMP ROOM)",
     describe.NAME: u"Name only   (PUMP ROOM)",
@@ -36,9 +53,146 @@ STYLE_TEXT = {
 }
 
 
-def window_xaml():
+# ---------------------------------------------------------------- look
+
+def theme_body():
+    """What is inside theme.xaml's ResourceDictionary."""
+    with open(THEME_FILE, "rb") as f:
+        text = f.read().decode("utf-8")
+    start = text.index(">", text.index("<ResourceDictionary")) + 1
+    return text[start:text.rindex("</ResourceDictionary>")]
+
+
+def fonts_folder():
+    """The bundled fonts, copied once into the temp folder: WPF keeps a font
+    file open until Revit closes, and an open file inside the extension
+    would stop the next unzip over it. The extension's own folder when the
+    copy cannot be made."""
+    import shutil
+    import tempfile
+    try:
+        target = os.path.join(tempfile.gettempdir(), FONT_COPY)
+        if not os.path.isdir(target):
+            os.makedirs(target)
+        for name in os.listdir(FONTS_DIR):
+            source, copy = os.path.join(FONTS_DIR, name), os.path.join(target, name)
+            if os.path.isfile(source) and (not os.path.isfile(copy) or
+                                           os.path.getsize(copy) != os.path.getsize(source)):
+                shutil.copyfile(source, copy)
+        return target
+    except Exception:
+        return FONTS_DIR
+
+
+def folder_uri(folder):
+    """file:/// address of `folder`, ending in /, safe in a XAML font list."""
+    folder = folder.rstrip("\\/") + os.sep
+    try:
+        from System import Uri
+        uri = Uri(folder).AbsoluteUri
+    except Exception:           # CPython (tests)
+        path = folder.replace("\\", "/")
+        uri = "file://" + ("" if path.startswith("/") else "/") + path.replace(" ", "%20")
+    return uri.replace(",", "%2C").replace("&", "&amp;")
+
+
+def window_xaml(fonts=None):
+    """The window's XAML with PanelPro's theme in it. `fonts`: the folder of
+    the Barlow fonts (default: fonts_folder()); False for Segoe UI only."""
     with open(XAML_FILE, "rb") as f:
-        return f.read().decode("utf-8")
+        text = f.read().decode("utf-8")
+    if MARKER not in text:
+        raise ValueError("window.xaml has no %s line" % MARKER)
+    text = text.replace(MARKER, theme_body(), 1)
+    if fonts is False:
+        return text.replace(FONTS + "#", "")
+    return text.replace(FONTS, folder_uri(fonts or fonts_folder()))
+
+
+def load_window():
+    """Parse the window (with its theme and fonts) and give it Revit as owner."""
+    ui.load_references()
+    from System.Windows.Markup import XamlReader
+    try:
+        win = XamlReader.Parse(window_xaml())
+    except Exception:
+        win = XamlReader.Parse(window_xaml(fonts=False))
+    ui.set_owner(win)
+    return win
+
+
+def phase_of(number):
+    """'R', 'Y' or 'B' of a one-pole circuit numbered R1, Y3..., else ''."""
+    text = (u"%s" % (number if number is not None else u"")).strip().upper()
+    if len(text) > 1 and text[0] in u"RYB" and text[1:].isdigit():
+        return text[0]
+    return u""
+
+
+def short_rcd(text):
+    """'100 mA, 40 A 4P' from 'RCCB 40A 4P 100mA' (else the text as it is)."""
+    m = re.match(r"\s*RCCB\s+(\d+(?:\.\d+)?)\s*A\s+(\d)P\s+(\d+)\s*mA\s*$", text or u"")
+    return u"%s mA, %s A %sP" % (m.group(3), m.group(1), m.group(2)) if m else (text or u"")
+
+
+def board_fields(plan):
+    """([(label, value)], [(phase, kVA)]) of a board's new layout (a
+    circuitdesc.spares.BoardPlan), for the strip under the preview."""
+    def plural(n, word):
+        return u"%d %s%s" % (n, word, u"" if n == 1 else u"s")
+    ways = u"%d ways" % plan.ways
+    if plan.too_big:
+        ways += u", split the board"
+    elif plan.old_ways and plan.old_ways != plan.ways:
+        ways += u" (was %d)" % plan.old_ways
+    fields = [(u"Board", ways)]
+    dropped = sum((getattr(plan, "spare_cut", None) or {}).values())
+    if dropped and not plan.too_big:
+        fields.append((u"Spares dropped", u"%d to fit 42 ways" % dropped))
+    sections = sorted(plan.rcds)
+    for n, section in enumerate(sections):
+        spares = len(plan.spare_slots.get(section) or [])
+        count = u"%d + %s" % (plan.counts.get(section, 0), plural(spares, u"spare"))
+        if plan.write_rcd:
+            label = u"RCD %d" % (n + 1) if len(sections) > 1 else u"RCD"
+            fields.append((label, u"%s: %s" % (short_rcd(plan.rcds[section]), count)))
+        else:
+            fields.append((u"Circuits", count))
+    fields.append((u"Spaces", u"%d" % len(plan.spaces)))
+    if plan.moved:
+        fields.append((u"Moved", plural(len(plan.moved), u"circuit")))
+    phases = []
+    if plan.per_way == 3 and plan.balance:
+        phases = [(p, va / 1000.0) for p, va in zip(u"RYB", plan.phase_loads)]
+    return fields, phases
+
+
+def progress_text(share, elapsed):
+    """'45 %, about 1 min left' for the progress line (share done, 0 to 1;
+    seconds gone)."""
+    text = u"%d %%" % int(round(share * 100))
+    if share < 0.05 or share >= 1.0 or elapsed < 2:
+        return text
+    left = elapsed * (1 - share) / share
+    if left < 60:
+        return text + u", about %d s left" % max(5, int(round(left / 5.0)) * 5)
+    return text + u", about %d min left" % int(round(left / 60.0))
+
+
+def thousands(n):
+    """'2,040' for 2040."""
+    text = u"%d" % n
+    head = len(text) % 3 or 3
+    return u",".join([text[:head]] + [text[i:i + 3] for i in range(head, len(text), 3)])
+
+
+def links_text(count):
+    """The Links field of the nameplate."""
+    if count is None:
+        return u""
+    if not count:
+        return u"None"
+    return u"%d model%s" % (count, u"" if count == 1 else u"s")
 
 
 def _table(columns, rows, bools=()):
@@ -112,10 +266,12 @@ class PanelProWindow(object):
       boards -> [revit_pp.Board]; picked -> set of board keys picked first
       read(board, boxes, types, values) -> [Circuit]
       plan(board, circuits, boxes) -> BoardPlan or None
-      write_fill([(board, circuits, plan)]) -> [(panel, what, result, state)]
+      write_fill([(board, circuits, plan)], progress) -> [(panel, what, result, state)]
       feeder(board, locked) -> FeederRow
       write_feeders([FeederRow]) -> [(panel, what, result, state)]
-      iso(board) -> isolator.BoardIso; write_iso([(board, BoardIso)]) -> [results]
+      iso(board) -> isolator.BoardIso; write_iso([(board, BoardIso)], progress) -> [results]
+      (progress(done, total, text) moves the progress line while Revit writes)
+      links -> number of linked models (the nameplate's Links field)
       boxes, save_boxes(boxes), types, save_types(types), values, save_values(values),
       locks, save_locks(names)
     """
@@ -132,16 +288,18 @@ class PanelProWindow(object):
         self.current = None             # board key in the preview
         self.anchor = None              # panel box clicked last (for shift-click)
         self.rows = []                  # FeederRow of the Sizing tab
-        self.isos = {}                  # board key -> BoardIso of the Isolator tab
+        self.isos = {}                  # board key -> BoardIso of the RCD tab
         self.iso_table = None
         self.results = []
         self.panel_table = self.size_table = self.type_table = None
         self._tab = FILL_TAB
         self._quiet = False
-        self.win = ui.load_window(window_xaml(), ACCENT)
+        self._busy = False              # reading or writing: clicks wait
+        self._started = 0.0             # time the run began
+        self.win = load_window()
         for name in NAMES:
             setattr(self, name, self.win.FindName(name))
-        self.ModelText.Text = model_text
+        self._nameplate(model_text, revit.get("links"))
         self._fill_floors()
         self._set_boxes()
         self._fill_setup()
@@ -150,11 +308,13 @@ class PanelProWindow(object):
         if self.ticked:
             self._preview(sorted(self.ticked, key=lambda k: self.by_key[k].name)[0])
         else:
-            self._status(u"Tick the panels to work on (Shift-click ticks a whole range); click one to preview it.", "")
+            self._status(u"Tick the panels to work on, click one to preview it.", "")
 
     # ------------------------------------------------------------ wiring
 
     def _wire(self):
+        self.win.Closing += self.on_closing
+        self.PreviewGrid.PreviewMouseWheel += self.on_preview_wheel
         self.CloseButton.Click += lambda s, e: self.win.Close()
         self.SetupButton.Click += lambda s, e: self._setup(True)
         self.SetupDone.Click += self.on_setup_done
@@ -195,6 +355,54 @@ class PanelProWindow(object):
         return MessageBox.Show(self.win, text, TITLE, MessageBoxButton.YesNo) == \
             MessageBoxResult.Yes
 
+    def _nameplate(self, model, links):
+        self.ModelText.Text = model or u""
+        self.ModelText.ToolTip = model or None
+        self.LinksText.Text = links_text(links)
+        if links == 0:
+            self.LinksText.Foreground = self.win.FindResource("WarnBrush")
+            self.LinksText.ToolTip = u"No linked model: Load Name needs the arch link"
+
+    def on_closing(self, sender, args):
+        if self._busy:
+            args.Cancel = True          # Revit is still reading or writing
+
+    def on_preview_wheel(self, sender, args):
+        """The preview shows all its rows: the wheel scrolls the Fill page."""
+        args.Handled = True
+        self.FillScroll.ScrollToVerticalOffset(self.FillScroll.VerticalOffset - args.Delta * 0.4)
+
+    # ------------------------------------------------------------ progress line
+
+    def _run(self, on):
+        """Start (on) or end a run of reading or writing: clicks wait, and
+        the progress line shows once the run takes more than a moment."""
+        from System.Windows import Visibility
+        self._busy = on
+        self._started = time.time()
+        self.Root.IsHitTestVisible = not on
+        self.RunBar.Value = 0
+        self.RunText.Text = u""
+        if not on:
+            self.RunBar.Visibility = self.RunText.Visibility = Visibility.Collapsed
+            self.win.Cursor = None
+        ui.pump(self.win)
+
+    def _progress(self, done, total, text):
+        """The line at done / total, the step running and the time left."""
+        from System.Windows import Visibility
+        from System.Windows.Input import Cursors
+        share = min(max(float(done) / total, 0.0), 1.0) if total else 0.0
+        elapsed = time.time() - self._started
+        if self.RunBar.Visibility != Visibility.Visible and elapsed > 0.4:
+            self.RunBar.Visibility = self.RunText.Visibility = Visibility.Visible
+            self.win.Cursor = Cursors.Wait
+        self.RunBar.Value = share * 100
+        self.RunText.Text = progress_text(share, elapsed)
+        self.StatusText.Text = text
+        self.StatusDot.Fill = self.win.FindResource("NoneBrush")
+        ui.pump(self.win)
+
     # ------------------------------------------------------------ panels
 
     def _fill_floors(self):
@@ -226,16 +434,20 @@ class PanelProWindow(object):
         self._quiet = True
         self.AllBox.IsChecked = bool(shown) and all(b.key in self.ticked for b in shown)
         self._quiet = False
+        self.PanelCount.Text = SHIFT_HINT if len(shown) == len(self.boards) else \
+            u"%d of %d panels shown. %s" % (len(shown), len(self.boards), SHIFT_HINT)
         self._counts()
 
     def _counts(self):
         ticked = [self.by_key[k] for k in self.ticked]
         circuits = sum(len(b.systems) for b in ticked)
-        self.PanelCount.Text = u"%d of %d panels ticked, %d circuits" % (
-            len(ticked), len(self.boards), circuits)
-        self.FillInfo.Text = (u"%d panel%s, %d circuits will be filled with what is ticked." % (
-            len(ticked), u"" if len(ticked) == 1 else u"s", circuits)
-            if ticked else u"Tick the panels to fill on the left.")
+        self.PlateTicked.Text = u"%d of %d" % (len(ticked), len(self.boards))
+        self.PlateCircuits.Text = thousands(circuits)
+        n = len(ticked)
+        self.FillInfo.Text = (u"%d panel%s and %s circuit%s will be filled with the parameters "
+                              u"ticked." % (n, u"" if n == 1 else u"s", thousands(circuits),
+                                            u"" if circuits == 1 else u"s")
+                              if ticked else u"Tick the panels to fill on the left.")
 
     def on_panel_tick(self, sender, args):
         if self._quiet or args.Column.ColumnName != "write":
@@ -267,6 +479,8 @@ class PanelProWindow(object):
         self._refresh_tab()
 
     def _refresh_tab(self):
+        if self._busy:
+            return
         if self._tab == SIZE_TAB:
             self._fill_sizes()
         elif self._tab == ISO_TAB:
@@ -337,33 +551,71 @@ class PanelProWindow(object):
     def _preview(self, key):
         board = self.by_key[key]
         self.current = key
-        self.PreviewTitle.Text = u"PREVIEW  ·  %s" % board.name
+        self.PreviewTitle.Text = u"Preview of %s" % board.name
+        self.PreviewCount.Text = u""
         self._status(u"Reading %s..." % board.name, "")
+        started = time.time()
         try:
             circuits = self.revit["read"](board, self.boxes, self.types, self.values)
             plan = self.revit["plan"](board, circuits, self.boxes)
         except Exception as error:
             self.PreviewGrid.ItemsSource = None
+            self._board_strip(None, u"")
             self._status(u"%s could not be read: %s" % (board.name, error), "bad")
             return
         rows = []
         for c in circuits:
             status, state = fill.status(c)
             t = getattr(c, "load_type", None)
-            rows.append({"number": c.number, "name": c.new or c.old, "df": fill.df(c),
+            rows.append({"number": c.number, "phase": phase_of(c.number),
+                         "name": c.new or c.old, "df": fill.df(c),
                          "type": t.name if t is not None else (u"Feeder" if c.feeder else u""),
                          "mcb": fill.mcb(c), "status": status, "state": state})
         self.PreviewGrid.ItemsSource = _table(
-            ("number", "name", "type", "df", "mcb", "status", "state"), rows).DefaultView
-        if self.boxes.get(fill.LAYOUT):
-            self.BoardText.Text = (u"Board: " + plan.text()) if plan is not None else \
-                u"Board: spares, spaces and size already as they should be."
+            ("number", "phase", "name", "type", "df", "mcb", "status", "state"), rows).DefaultView
+        if not self.boxes.get(fill.LAYOUT):
+            self._board_strip(None, u"")
+        elif plan is None:
+            self._board_strip(None, u"Board layout: spares, spaces and size already as they "
+                                    u"should be.")
         else:
-            self.BoardText.Text = u""
+            self._board_strip(plan, u"")
         n = sum(1 for c in circuits if fill.changes(c))
-        self._status(u"%s: %d of %d circuits change%s." % (
-            board.name, n, len(circuits), u", board layout too" if plan is not None else u""),
-            "warn" if n or plan is not None else "ok")
+        if n or plan is not None:
+            text = u"%d of %d circuits change%s" % (
+                n, len(circuits), u", board layout too" if plan is not None else u"")
+            self.PreviewCount.Foreground = self.win.FindResource("WarnTextBrush")
+        else:
+            text = u"Nothing changes"
+            self.PreviewCount.Foreground = self.win.FindResource("OkTextBrush")
+        self.PreviewCount.Text = text
+        self._status(u"%s read in %.1f s." % (board.name, time.time() - started), "ok")
+
+    def _board_strip(self, plan, text):
+        """The board's new layout as a rating plate under the preview, or a
+        line of text."""
+        from System.Windows import Visibility
+        self.BoardText.Text = text
+        self.BoardText.Visibility = Visibility.Visible if text else Visibility.Collapsed
+        if plan is None:
+            self.BoardStrip.Visibility = Visibility.Collapsed
+            self.BoardFields.ItemsSource = None
+            return
+        fields, phases = board_fields(plan)
+        self.BoardFields.ItemsSource = _table(
+            ("label", "value"), [{"label": l, "value": v} for l, v in fields]).DefaultView
+        if phases:
+            top = max([kva for _, kva in phases] + [0.001])
+            bars = {u"R": (self.PhaseR, self.PhaseRText), u"Y": (self.PhaseY, self.PhaseYText),
+                    u"B": (self.PhaseB, self.PhaseBText)}
+            for phase, kva in phases:
+                bar, label = bars[phase]
+                bar.Width = 10 + 50 * kva / top
+                label.Text = u"%s %.1f" % (phase, kva)
+            self.PhasePanel.Visibility = Visibility.Visible
+        else:
+            self.PhasePanel.Visibility = Visibility.Collapsed
+        self.BoardStrip.Visibility = Visibility.Visible
 
     def on_fill(self, sender, args):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
@@ -374,14 +626,23 @@ class PanelProWindow(object):
                                                fill.LAYOUT)):
             self._alert(u"Tick what to fill first.")
             return
+        if self._busy:
+            return
         work, failed = [], []
-        for i, board in enumerate(boards):
-            self._status(u"Reading %s (%d of %d)..." % (board.name, i + 1, len(boards)), "")
-            try:
-                circuits = self.revit["read"](board, self.boxes, self.types, self.values)
-                work.append((board, circuits, self.revit["plan"](board, circuits, self.boxes)))
-            except Exception as error:
-                failed.append((board.name, u"Board", u"Not read: %s" % error, "bad"))
+        self._run(True)
+        try:
+            for i, board in enumerate(boards):
+                self._progress(i, len(boards), u"Reading %s (%d of %d)..." % (
+                    board.name, i + 1, len(boards)))
+                try:
+                    circuits = self.revit["read"](board, self.boxes, self.types, self.values)
+                    work.append((board, circuits, self.revit["plan"](board, circuits, self.boxes)))
+                except Exception as error:
+                    failed.append((board.name, u"Board", u"Not read: %s" % error, "bad"))
+            self._progress(len(boards), len(boards), u"Read %d panel%s." % (
+                len(boards), u"" if len(boards) == 1 else u"s"))
+        finally:
+            self._run(False)
         n = sum(1 for _, cs, _ in work for c in cs if fill.changes(c))
         plans = sum(1 for _, _, p in work if p is not None)
         if not n and not plans:
@@ -394,18 +655,24 @@ class PanelProWindow(object):
                 plans, u"" if plans == 1 else u"s")
         if not self._ask(text + u" on %d panel%s?\n\nOne undo step in Revit." % (
                 len(work), u"" if len(work) == 1 else u"s")):
+            self._status(u"Nothing was written.", "")
             return
         self._status(u"Writing...", "")
+        self._run(True)
         try:
-            results = self.revit["write_fill"](work)
+            results = self.revit["write_fill"](work, self._progress)
         except Exception as error:
+            self._run(False)
+            self._status(u"Revit refused the changes: nothing was written.", "bad")
             self._alert(u"Nothing was written:\n%s" % error)
             return
+        seconds = time.time() - self._started
+        self._run(False)
         self._add_results(failed + results)
         bad = sum(1 for r in results + failed if r[3] == "bad")
-        self._status(u"Filled %d panel%s%s." % (len(work), u"" if len(work) == 1 else u"s",
-                                                u", %d problem(s): see Results" % bad if bad
-                                                else u""), "bad" if bad else "ok")
+        self._status(u"Filled %d panel%s in %.1f s%s." % (
+            len(work), u"" if len(work) == 1 else u"s", seconds,
+            u", %d problem(s): see Results" % bad if bad else u""), "bad" if bad else "ok")
         if self.current is not None:
             self._preview(self.current)
 
@@ -421,7 +688,16 @@ class PanelProWindow(object):
     def _fill_sizes(self):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
         self._status(u"Sizing %d panel feeder%s..." % (len(boards), u"" if len(boards) == 1 else u"s"), "")
-        self.rows = [self._feeder(board) for board in boards]
+        rows = []
+        self._run(True)
+        try:
+            for i, board in enumerate(boards):
+                self._progress(i, len(boards), u"Reading the feeder of %s (%d of %d)..." % (
+                    board.name, i + 1, len(boards)))
+                rows.append(self._feeder(board))
+        finally:
+            self._run(False)
+        self.rows = rows
         self._show_sizes()
 
     def _feeder(self, board):
@@ -492,15 +768,21 @@ class PanelProWindow(object):
             self._alert(u"Nothing to write: every ticked panel's feeder is the same, locked "
                         u"or cannot be sized.")
             return
-        if not self._ask(u"Write the cable and breaker of %d panel%s?\n\nOne undo step in Revit." % (
-                len(todo), u"" if len(todo) == 1 else u"s")):
+        if self._busy or not self._ask(
+                u"Write the cable and breaker of %d panel%s?\n\nOne undo step in Revit." % (
+                    len(todo), u"" if len(todo) == 1 else u"s")):
             return
-        self._status(u"Writing...", "")
+        self._run(True)
         try:
+            self._progress(0, 1, u"Writing the feeders of %d panel%s..." % (
+                len(todo), u"" if len(todo) == 1 else u"s"))
             results = self.revit["write_feeders"](todo)
         except Exception as error:
+            self._run(False)
+            self._status(u"Revit refused the changes: nothing was written.", "bad")
             self._alert(u"Nothing was written:\n%s" % error)
             return
+        self._run(False)
         self._add_results(results)
         # a cable or breaker picked by hand stays: its panel is locked
         manual = set(r.panel for r in todo if r.manual)
@@ -509,19 +791,25 @@ class PanelProWindow(object):
             self.revit["save_locks"](self.locks)
         self._fill_sizes()
 
-    # ------------------------------------------------------------ isolator + RCD
+    # ------------------------------------------------------------ RCD (and isolator)
 
     def _fill_isos(self):
         boards = sorted((self.by_key[k] for k in self.ticked), key=lambda b: b.name)
         self._status(u"Reading %d panel%s..." % (len(boards), u"" if len(boards) == 1 else u"s"), "")
-        for board in boards:
-            if board.key in self.isos and self.isos[board.key].edited:
-                continue            # keep the hand edits
-            try:
-                self.isos[board.key] = self.revit["iso"](board, self.values, self.boxes)
-            except Exception as error:
-                self.isos[board.key] = isolator.BoardIso(board.key, board.name, u"", True, [], 0,
-                                                         error=u"Not read: %s" % error)
+        self._run(True)
+        try:
+            for i, board in enumerate(boards):
+                if board.key in self.isos and self.isos[board.key].edited:
+                    continue            # keep the hand edits
+                self._progress(i, len(boards), u"Reading %s (%d of %d)..." % (
+                    board.name, i + 1, len(boards)))
+                try:
+                    self.isos[board.key] = self.revit["iso"](board, self.values, self.boxes)
+                except Exception as error:
+                    self.isos[board.key] = isolator.BoardIso(
+                        board.key, board.name, u"", True, [], 0, error=u"Not read: %s" % error)
+        finally:
+            self._run(False)
         self._show_isos()
 
     def _shown_isos(self):
@@ -549,7 +837,7 @@ class PanelProWindow(object):
         todo = sum(1 for i in isos if i.can)
         self.IsoInfo.Text = u"%d panel%s, %d ready" % (len(isos), u"" if len(isos) == 1 else u"s",
                                                        todo)
-        self._status(u"Isolator + RCD: %d panel%s ready." % (todo, u"" if todo == 1 else u"s")
+        self._status(u"RCD: %d panel%s ready." % (todo, u"" if todo == 1 else u"s")
                      if isos else u"Tick the panels on the left.", "ok" if todo else "warn")
 
     def on_iso_cell(self, sender, args):
@@ -580,18 +868,21 @@ class PanelProWindow(object):
                          u"it is" if len(laid) == 1 else u"they are",
                          u", ".join(u"%s: %d circuits move" % (i.panel, len(i.layout.moved))
                                     for i in laid)))
-        if not self._ask(text + u"\n\nOne undo step in Revit."):
+        if self._busy or not self._ask(text + u"\n\nOne undo step in Revit."):
             return
-        self._status(u"Writing...", "")
+        self._run(True)
         try:
-            results = self.revit["write_iso"](todo)
+            results = self.revit["write_iso"](todo, self._progress)
         except Exception as error:
+            self._run(False)
+            self._status(u"Revit refused the changes: nothing was written.", "bad")
             self._alert(u"Nothing was written:\n%s" % error)
             return
+        self._run(False)
         self._add_results(results)
         bad = sum(1 for r in results if r[3] == "bad")
         self._show_isos()
-        self._status(u"Isolator + RCD written on %d panel%s%s." % (
+        self._status(u"RCD cells written on %d panel%s%s." % (
             len(todo) - bad, u"" if len(todo) - bad == 1 else u"s",
             u", %d failed: see Results" % bad if bad else u""), "bad" if bad else "ok")
 

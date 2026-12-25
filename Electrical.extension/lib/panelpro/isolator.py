@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Isolator + RCD tab: what goes in the INCOMER RATING and BUSBAR
+"""RCD tab (isolator and RCD cells): what goes in the INCOMER RATING and BUSBAR
 SECTION / RCD columns of each panel schedule (no Revit here).
 
 The incomer column is one merged cell over the whole circuit table, with
